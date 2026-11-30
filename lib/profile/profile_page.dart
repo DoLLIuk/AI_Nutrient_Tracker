@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../app_colors.dart';
 import '../measurement_units_scope.dart';
 import '../onboarding.dart';
 import 'account_settings_page.dart';
@@ -234,7 +235,7 @@ class ProfilePage extends StatelessWidget {
                         child: _PlanMacroCard(
                           title: 'Protein',
                           value: '${plan?.proteinTargetG ?? '--'}g',
-                          valueColor: const Color(0xFF2B66F6),
+                          valueColor: AppColors.protein,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -242,7 +243,7 @@ class ProfilePage extends StatelessWidget {
                         child: _PlanMacroCard(
                           title: 'Carbs',
                           value: '${plan?.carbsTargetG ?? '--'}g',
-                          valueColor: const Color(0xFFE5793A),
+                          valueColor: AppColors.carbs,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -250,7 +251,7 @@ class ProfilePage extends StatelessWidget {
                         child: _PlanMacroCard(
                           title: 'Fats',
                           value: '${plan?.fatTargetG ?? '--'}g',
-                          valueColor: const Color(0xFF25A55F),
+                          valueColor: AppColors.fats,
                         ),
                       ),
                     ],

@@ -8,9 +8,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analytics.dart';
+import 'app_colors.dart';
 import 'app_config.dart';
 import 'firebase_analytics_adapter.dart';
 import 'home_coach.dart';
+import 'macro_grid.dart';
 import 'measurement_units.dart';
 import 'measurement_units_scope.dart';
 import 'meal_session.dart';
@@ -486,8 +488,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       title: 'Calories',
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF7F8FA),
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2B66F6)),
+        scaffoldBackgroundColor: AppColors.background,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: AppColors.primary,
+          primary: AppColors.primary,
+          onPrimary: AppColors.surface,
+          primaryContainer: AppColors.primaryContainer,
+          onPrimaryContainer: AppColors.primary,
+          surface: AppColors.surface,
+          onSurface: AppColors.text,
+          onSurfaceVariant: AppColors.mutedText,
+          outline: AppColors.outline,
+          outlineVariant: AppColors.divider,
+          error: AppColors.error,
+          errorContainer: AppColors.errorContainer,
+          onErrorContainer: AppColors.error,
+        ),
       ),
       home: !_isHydrated
           ? const _BootstrapLoadingScreen()
@@ -646,7 +662,7 @@ class _AppShellState extends State<_AppShell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: FloatingActionButton(
         key: const Key('fab-add'),
-        backgroundColor: const Color(0xFF2B66F6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         onPressed: selectedTab == 0
             ? () => _homeKey.currentState?._onPlusTap()
@@ -2332,7 +2348,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF7E9EF1),
+                                  backgroundColor: AppColors.primary,
                                   minimumSize: const Size.fromHeight(58),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(18),
@@ -2669,10 +2685,10 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
         duration: const Duration(milliseconds: 140),
         height: 88,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFEFF4FF) : Colors.white,
+          color: selected ? AppColors.primaryContainer : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? const Color(0xFF2563EB) : const Color(0xFFD5DAE5),
+            color: selected ? AppColors.primary : const Color(0xFFD5DAE5),
             width: selected ? 2 : 1.2,
           ),
         ),
@@ -2681,9 +2697,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
           children: [
             Icon(
               mealTypeIcon(mealType),
-              color: selected
-                  ? const Color(0xFF2563EB)
-                  : const Color(0xFF8E97A8),
+              color: selected ? AppColors.primary : const Color(0xFF8E97A8),
               size: 26,
             ),
             const SizedBox(height: 6),
@@ -3062,7 +3076,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFF4FF),
+                      color: AppColors.primaryContainer,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: const Text(
@@ -3530,7 +3544,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                   key: const Key('photo-draft-continue'),
                                   onPressed: _resumePhotoDraft,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2B66F6),
+                                    backgroundColor: AppColors.primary,
                                   ),
                                   child: const Text('Continue'),
                                 ),
@@ -3817,7 +3831,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: isSelected
-                          ? const Color(0xFF2B66F6)
+                          ? AppColors.primary
                           : const Color(0xFF6F7282),
                     ),
                   ),
@@ -3828,7 +3842,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF2B66F6)
+                          ? AppColors.primary
                           : const Color(0xFFECEEF2),
                       shape: BoxShape.circle,
                     ),
@@ -3865,11 +3879,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: const [Color(0xFF2140A8), Color(0xFF482A99)],
-        ),
+        color: AppColors.calories,
       ),
       child: Column(
         children: [
@@ -4067,42 +4077,19 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
         widget.onboardingResult?.plan.carbsTargetG.toDouble() ?? 200;
     final targetFat = widget.onboardingResult?.plan.fatTargetG.toDouble() ?? 60;
 
-    return Row(
-      children: [
-        Expanded(
-          child: _MacroCard(
-            title: 'Protein',
-            amount: '${protein.toStringAsFixed(0)}g',
-            amountColor: const Color(0xFF2B66F6),
-            goal: 'of ${targetProtein.toStringAsFixed(0)}g',
-            left:
-                '${max(0.0, targetProtein - protein).toStringAsFixed(0)}g left',
-            value: (protein / targetProtein).clamp(0.0, 1.0),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MacroCard(
-            title: 'Carbs',
-            amount: '${carbs.toStringAsFixed(0)}g',
-            amountColor: const Color(0xFFE5793A),
-            goal: 'of ${targetCarbs.toStringAsFixed(0)}g',
-            left: '${max(0.0, targetCarbs - carbs).toStringAsFixed(0)}g left',
-            value: (carbs / targetCarbs).clamp(0.0, 1.0),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _MacroCard(
-            title: 'Fats',
-            amount: '${fat.toStringAsFixed(0)}g',
-            amountColor: const Color(0xFF25A55F),
-            goal: 'of ${targetFat.toStringAsFixed(0)}g',
-            left: '${max(0.0, targetFat - fat).toStringAsFixed(0)}g left',
-            value: (fat / targetFat).clamp(0.0, 1.0),
-          ),
-        ),
-      ],
+    MacroValues values(double consumed, double target) => (
+      amount: '${consumed.toStringAsFixed(0)}g',
+      progress: (
+        goal: 'of ${target.toStringAsFixed(0)}g',
+        left: '${max(0.0, target - consumed).toStringAsFixed(0)}g left',
+        fraction: (consumed / target).clamp(0.0, 1.0),
+      ),
+    );
+
+    return MacroGrid(
+      protein: values(protein, targetProtein),
+      carbs: values(carbs, targetCarbs),
+      fats: values(fat, targetFat),
     );
   }
 }
@@ -4868,7 +4855,7 @@ class _CalorieProgressBar extends StatelessWidget {
                   Positioned.fill(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0x42FFFFFF),
+                        color: AppColors.calorieTrack,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -4880,7 +4867,7 @@ class _CalorieProgressBar extends StatelessWidget {
                     width: constraints.maxWidth * filledPosition,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFA8DCFF),
+                        color: AppColors.calorieProgress,
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),
@@ -4945,87 +4932,6 @@ class _CalorieProgressBar extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _MacroCard extends StatelessWidget {
-  final String title;
-  final String amount;
-  final Color amountColor;
-  final String goal;
-  final String left;
-  final double value;
-
-  const _MacroCard({
-    required this.title,
-    required this.amount,
-    required this.amountColor,
-    required this.goal,
-    required this.left,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE9EBF2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF7E8293)),
-          ),
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            height: 38,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                amount,
-                maxLines: 1,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w700,
-                  color: amountColor,
-                ),
-              ),
-            ),
-          ),
-          Text(
-            goal,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF7E8293)),
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: SizedBox(
-              height: 6,
-              child: LinearProgressIndicator(
-                value: value,
-                backgroundColor: const Color(0xFFD7D9DE),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  Color(0xFF111322),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            left,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF7E8293)),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -5554,7 +5460,7 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? const Color(0xFF2B66F6) : const Color(0xFF8E92A3);
+    final color = selected ? AppColors.primary : const Color(0xFF8E92A3);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),

@@ -2,7 +2,10 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'app_colors.dart';
+import 'macro_grid.dart';
 import 'measurement_units.dart';
 import 'measurement_units_scope.dart';
 
@@ -23,6 +26,8 @@ enum ActivityLevel {
 enum TargetPace { slow, balanced, fast, leanBulk, moderateBulk, maintain }
 
 enum MacroProfile { balanced, highProtein, lowCarb }
+
+enum _ProfileField { sex, age, height, weight }
 
 class NutritionPlan {
   final int calorieTarget;
@@ -114,7 +119,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   // Retain the metric values behind generated or prefilled field text.
   double? _preciseHeightCm;
   double? _preciseWeightKg;
-  String? _basicProfileError;
+  final _profileErrorAnchor = GlobalKey();
+  ({_ProfileField field, String message})? _profileError;
   bool _isCompleting = false;
   int? _lastReportedStep;
 
@@ -135,7 +141,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _goalType = draft.goalType;
     _sexType = draft.sexType;
     _activityLevel = draft.activityLevel;
-    _targetPace = draft.targetPace;
+    _targetPace = _paceForGoal(_goalType, draft.targetPace);
+    if (_step > 4 && _targetPace == null) _step = 4;
     _macroProfile = draft.macroProfile;
     _heightUnit = draft.heightUnit;
     _weightUnit = draft.weightUnit;
@@ -194,7 +201,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       _ageController.text = '30';
       _writeHeight(165);
       _writeWeight(65);
-      _basicProfileError = null;
+      _profileError = null;
     });
     if (_validateBasicProfile()) _nextStep();
   }
@@ -211,6 +218,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _nextStep() {
     if (_step < 6) {
+      FocusScope.of(context).unfocus();
       _setStateAndNotify(() => _step += 1);
       _reportCurrentStepIfNeeded();
     }
@@ -290,7 +298,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _setStateAndNotify(() {
       _heightUnit = unit;
       _writeHeight(height);
-      _basicProfileError = null;
+      _clearProfileError(_ProfileField.height);
     });
   }
 
@@ -300,7 +308,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _setStateAndNotify(() {
       _weightUnit = unit;
       _writeWeight(weight);
-      _basicProfileError = null;
+      _clearProfileError(_ProfileField.weight);
     });
   }
 
@@ -322,39 +330,83 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     );
   }
 
+  TargetPace? _paceForGoal(GoalType? goal, TargetPace? pace) =>
+      switch ((goal, pace)) {
+        (GoalType.maintain || GoalType.trackOnly, _) => TargetPace.maintain,
+        (
+          GoalType.loseWeight,
+          TargetPace.slow || TargetPace.balanced || TargetPace.fast,
+        ) =>
+          pace,
+        (GoalType.gainWeight, TargetPace.leanBulk || TargetPace.moderateBulk) =>
+          pace,
+        _ => null,
+      };
+
+  void _clearProfileError(_ProfileField field) {
+    if (_profileError?.field == field) _profileError = null;
+  }
+
+  bool _showProfileError(_ProfileField field, String message) {
+    setState(() => _profileError = (field: field, message: message));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final anchor = _profileErrorAnchor.currentContext;
+      if (mounted && _step == 2 && anchor != null) {
+        Scrollable.ensureVisible(
+          anchor,
+          alignment: 0.7,
+          duration: const Duration(milliseconds: 180),
+        );
+      }
+    });
+    return false;
+  }
+
+  Widget? _errorFor(_ProfileField field) {
+    final error = _profileError;
+    if (error == null || error.field != field) return null;
+    return Semantics(
+      key: _profileErrorAnchor,
+      liveRegion: true,
+      child: Text(
+        error.message,
+        style: const TextStyle(color: AppColors.error, fontSize: 13),
+      ),
+    );
+  }
+
   bool _validateBasicProfile() {
-    final data = _buildProfileData();
-    if (data == null) {
-      setState(
-        () =>
-            _basicProfileError = 'Please fill in sex, age, height, and weight.',
+    if (_sexType == null) {
+      return _showProfileError(_ProfileField.sex, 'Select an option.');
+    }
+    final age = _toInt(_ageController.text);
+    if (age == null || age < 13 || age > 100) {
+      return _showProfileError(
+        _ProfileField.age,
+        'Age must be between 13 and 100.',
       );
-      return false;
     }
-    if (data.age < 13 || data.age > 100) {
-      setState(() => _basicProfileError = 'Age must be between 13 and 100.');
-      return false;
-    }
-    if (data.heightCm < 70 || data.heightCm > 220) {
-      setState(
-        () => _basicProfileError = _heightUnit == HeightUnit.cm
+    final height = _heightInCm();
+    if (height == null || height < 70 || height > 220) {
+      return _showProfileError(
+        _ProfileField.height,
+        _heightUnit == HeightUnit.cm
             ? 'Height must be between 70 and 220 cm.'
             : 'Height must be between ${_heightUnit.format(70, decimalPlaces: 1)} '
                   'and ${_heightUnit.format(220, decimalPlaces: 1)}.',
       );
-      return false;
     }
-    if (data.weightKg < 30 || data.weightKg > 250) {
+    final weight = _weightInKg();
+    if (weight == null || weight < 30 || weight > 250) {
       final min = (_weightUnit.fromKilograms(30) * 100).ceil() / 100;
       final max = (_weightUnit.fromKilograms(250) * 100).floor() / 100;
-      setState(
-        () => _basicProfileError =
-            'Weight must be between ${formatMeasurement(min, 2)} and '
-            '${formatMeasurement(max, 2)} ${_weightUnit.name}.',
+      return _showProfileError(
+        _ProfileField.weight,
+        'Weight must be between ${formatMeasurement(min, 2)} and '
+        '${formatMeasurement(max, 2)} ${_weightUnit.name}.',
       );
-      return false;
     }
-    setState(() => _basicProfileError = null);
+    _profileError = null;
     return true;
   }
 
@@ -386,16 +438,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F5F8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF4F5F8),
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
-        leading: _step == 0
-            ? null
-            : IconButton(
+      backgroundColor: AppColors.background,
+      appBar: _step == 0
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.background,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              automaticallyImplyLeading: false,
+              leading: IconButton(
                 key: const Key('onboarding-back'),
+                tooltip: 'Back',
                 onPressed: () {
                   if (widget.popOnBackAtEntryStep && _step == _entryStep) {
                     Navigator.of(context).maybePop();
@@ -405,18 +458,18 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 },
                 icon: const Icon(
                   Icons.arrow_back_ios_new_rounded,
-                  color: Color(0xFF0F172A),
+                  color: AppColors.text,
                 ),
               ),
-        actions: [
-          if (_step > 0 && widget.onExploreSample != null)
-            TextButton(
-              key: const Key('onboarding-explore-sample'),
-              onPressed: widget.onExploreSample,
-              child: const Text('Try sample plan'),
+              actions: [
+                if (widget.onExploreSample != null)
+                  TextButton(
+                    key: const Key('onboarding-explore-sample'),
+                    onPressed: widget.onExploreSample,
+                    child: const Text('Try sample plan'),
+                  ),
+              ],
             ),
-        ],
-      ),
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
         child: switch (_step) {
@@ -433,14 +486,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             onContinue: _nextStep,
             child: _GoalStep(
               selected: _goalType,
-              onSelected: (v) => _setStateAndNotify(() => _goalType = v),
+              onSelected: (goal) => _setStateAndNotify(() {
+                _goalType = goal;
+                _targetPace = _paceForGoal(goal, _targetPace);
+              }),
             ),
           ),
           2 => _StepScaffold(
             key: const ValueKey('profile-step'),
             step: 2,
             title: 'Basic profile',
-            subtitle: 'Tell us about yourself',
+            subtitle: 'We use these details to estimate your daily targets.',
             canContinue: true,
             onContinue: () {
               if (_validateBasicProfile()) _nextStep();
@@ -465,17 +521,25 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   weightController: _weightController,
                   heightUnit: _heightUnit,
                   weightUnit: _weightUnit,
-                  errorText: _basicProfileError,
-                  onSexChanged: (v) => _setStateAndNotify(() => _sexType = v),
-                  onAgeChanged: (_) => _notifyDraftChanged(),
-                  onHeightChanged: (_) {
+                  sexError: _errorFor(_ProfileField.sex),
+                  ageError: _errorFor(_ProfileField.age),
+                  heightError: _errorFor(_ProfileField.height),
+                  weightError: _errorFor(_ProfileField.weight),
+                  onSexChanged: (v) => _setStateAndNotify(() {
+                    _sexType = v;
+                    _clearProfileError(_ProfileField.sex);
+                  }),
+                  onAgeChanged: (_) => _setStateAndNotify(
+                    () => _clearProfileError(_ProfileField.age),
+                  ),
+                  onHeightChanged: (_) => _setStateAndNotify(() {
                     _preciseHeightCm = null;
-                    _notifyDraftChanged();
-                  },
-                  onWeightChanged: (_) {
+                    _clearProfileError(_ProfileField.height);
+                  }),
+                  onWeightChanged: (_) => _setStateAndNotify(() {
                     _preciseWeightKg = null;
-                    _notifyDraftChanged();
-                  },
+                    _clearProfileError(_ProfileField.weight);
+                  }),
                   onHeightUnitChanged: _selectHeightUnit,
                   onWeightUnitChanged: _selectWeightUnit,
                 ),
@@ -524,11 +588,20 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               onSkip: _nextStep,
             ),
           ),
-          _ => _ResultStep(
-            result: _buildResult(),
-            onStart: _completeOnboarding,
-            isSubmitting: _isCompleting,
-            onEdit: () => _setStateAndNotify(() => _step = 5),
+          _ => _StepScaffold(
+            key: const ValueKey('result-step'),
+            step: 6,
+            title: 'Your plan is ready',
+            subtitle: 'Based on your goal and activity level',
+            primaryLabel: 'Start tracking',
+            canContinue: !_isCompleting,
+            onContinue: _completeOnboarding,
+            secondaryAction: _OnboardingButton(
+              label: 'Edit macro preference',
+              secondary: true,
+              onPressed: _isCompleting ? null : _previousStep,
+            ),
+            child: _PlanSummary(result: _buildResult()),
           ),
         },
       ),
@@ -543,6 +616,8 @@ class _StepScaffold extends StatelessWidget {
   final Widget child;
   final bool canContinue;
   final VoidCallback onContinue;
+  final String primaryLabel;
+  final Widget? secondaryAction;
 
   const _StepScaffold({
     super.key,
@@ -552,90 +627,135 @@ class _StepScaffold extends StatelessWidget {
     required this.child,
     required this.canContinue,
     required this.onContinue,
+    this.primaryLabel = 'Continue',
+    this.secondaryAction,
   });
 
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Step $step of 6',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Color(0xFF525A6E),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Step $step of 6',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.mutedText,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: step / 6,
+                        minHeight: 5,
+                        borderRadius: BorderRadius.circular(999),
+                        backgroundColor: AppColors.divider,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: 22),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          height: 1.12,
+                          color: AppColors.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: AppColors.mutedText,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      child,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: step / 6,
-                    minHeight: 5,
-                    backgroundColor: const Color(0xFFD5D8E0),
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF2563EB),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: Color(0xFF4A5568),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              child: child,
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            decoration: const BoxDecoration(
-              color: Color(0xFFF8F9FB),
-              border: Border(top: BorderSide(color: Color(0xFFDADDE5))),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  disabledBackgroundColor: const Color(0xFFC4CAD5),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(60),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                onPressed: canContinue ? onContinue : null,
-                child: const Text(
-                  'Continue',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
                 ),
               ),
-            ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                decoration: const BoxDecoration(
+                  color: AppColors.background,
+                  border: Border(top: BorderSide(color: AppColors.divider)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _OnboardingButton(
+                      label: primaryLabel,
+                      onPressed: canContinue ? onContinue : null,
+                    ),
+                    if (secondaryAction != null) ...[
+                      const SizedBox(height: 8),
+                      secondaryAction!,
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+class _OnboardingButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final bool secondary;
+
+  const _OnboardingButton({
+    required this.label,
+    required this.onPressed,
+    this.secondary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
+    if (secondary) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.text,
+          backgroundColor: AppColors.surface,
+          side: const BorderSide(color: AppColors.outline),
+          shape: shape,
+          minimumSize: const Size.fromHeight(48),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        child: Text(label, textAlign: TextAlign.center),
+      );
+    }
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: AppColors.surface,
+        disabledBackgroundColor: AppColors.divider,
+        disabledForegroundColor: AppColors.mutedText,
+        shape: shape,
+        minimumSize: const Size.fromHeight(54),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      child: Text(label, textAlign: TextAlign.center),
     );
   }
 }
@@ -648,120 +768,189 @@ class _WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxHeight < 650;
-        final imageHeight = (constraints.maxHeight * (compact ? 0.30 : 0.36))
-            .clamp(compact ? 150.0 : 180.0, 310.0);
-
-        return SafeArea(
-          top: false,
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(24, compact ? 4 : 16, 24, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Track calories from food photos',
-                            style: TextStyle(
-                              fontSize: 34,
-                              height: 1.1,
-                              letterSpacing: -1.3,
-                              color: Color(0xFF0F172A),
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          const Text(
-                            'Log meals, track calories and macros, and stay on plan.',
-                            style: TextStyle(
-                              fontSize: 16,
-                              height: 1.5,
-                              color: Color(0xFF525A6E),
-                            ),
-                          ),
-                          SizedBox(height: compact ? 18 : 26),
-                          _WelcomePhoto(height: imageHeight),
-                          const SizedBox(height: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
-                                foregroundColor: Colors.white,
-                                minimumSize: const Size.fromHeight(60),
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: AppColors.background,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: ColoredBox(
+        color: AppColors.calories,
+        child: SafeArea(
+          bottom: false,
+          child: ColoredBox(
+            color: AppColors.background,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxHeight < 650;
+                final imageHeight =
+                    (constraints.maxHeight * (compact ? 0.35 : 0.42)).clamp(
+                      110.0,
+                      344.0,
+                    );
+                return Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ColoredBox(
+                              color: AppColors.calories,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  22,
+                                  compact ? 18 : 38,
+                                  22,
+                                  compact ? 2 : 13,
                                 ),
-                              ),
-                              onPressed: onContinue,
-                              child: const Text(
-                                'Get started',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                                child: Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 420,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Text(
+                                          'Track calories from food photos',
+                                          style: TextStyle(
+                                            fontSize: compact ? 28 : 34,
+                                            height: 1.1,
+                                            letterSpacing: -0.9,
+                                            color: AppColors.surface,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        SizedBox(height: compact ? 16 : 32),
+                                        _WelcomePhoto(height: imageHeight),
+                                        Transform.translate(
+                                          offset: const Offset(0, -15),
+                                          child: const Center(
+                                            child: _CalorieEstimate(),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (onExploreSample != null) ...[
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                key: const Key('onboarding-explore-sample'),
-                                onPressed: onExploreSample,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF2563EB),
-                                  minimumSize: const Size.fromHeight(56),
-                                  side: const BorderSide(
-                                    color: Color(0xFFB9C9F6),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                28,
+                                24,
+                                28,
+                                12,
+                              ),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 350,
                                   ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
+                                  child: const Text(
+                                    'Log meals, track calories and macros, and stay on plan.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      height: 1.4,
+                                      color: AppColors.mutedText,
+                                    ),
                                   ),
-                                ),
-                                child: const Text(
-                                  'Explore the sample plan',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ),
                             ),
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ],
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _OnboardingButton(
+                                label: 'Get started',
+                                onPressed: onContinue,
+                              ),
+                              if (onExploreSample != null) ...[
+                                const SizedBox(height: 4),
+                                TextButton(
+                                  key: const Key('onboarding-explore-sample'),
+                                  onPressed: onExploreSample,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: AppColors.primary,
+                                    textStyle: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Explore the sample plan',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+}
+
+class _CalorieEstimate extends StatelessWidget {
+  const _CalorieEstimate();
+
+  @override
+  Widget build(BuildContext context) {
+    // Rounded estimate for the salmon photo used above.
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F2EB),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: const Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 5,
+        children: [
+          Text(
+            'Calorie estimate',
+            style: TextStyle(
+              fontSize: 14,
+              color: AppColors.mutedText,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          ExcludeSemantics(
+            child: Text('·', style: TextStyle(color: AppColors.mutedText)),
+          ),
+          Text(
+            '709 kcal',
+            style: TextStyle(
+              fontSize: 18,
+              color: AppColors.text,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -777,14 +966,14 @@ class _WelcomePhoto extends StatelessWidget {
       height: height,
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Image.asset('assets/demo_food/salmon_quinoa.jpg', fit: BoxFit.cover),
           const Positioned.fill(
             child: Padding(
-              padding: EdgeInsets.all(17),
+              padding: EdgeInsets.all(14),
               child: CustomPaint(painter: _FocusCornersPainter()),
             ),
           ),
@@ -828,6 +1017,14 @@ class _FocusCornersPainter extends CustomPainter {
       ..lineTo(radius, size.height)
       ..quadraticBezierTo(0, size.height, 0, size.height - radius)
       ..lineTo(0, size.height - length);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.text.withValues(alpha: 0.85)
+        ..strokeWidth = 5.5
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
+    );
     canvas.drawPath(path, paint);
   }
 
@@ -850,7 +1047,6 @@ class _GoalStep extends StatelessWidget {
           subtitle: 'Burn calories and lose weight',
           selected: selected == GoalType.loseWeight,
           icon: Icons.trending_down_rounded,
-          iconGradient: const [Color(0xFFFF4040), Color(0xFFFF7A00)],
           onTap: () => onSelected(GoalType.loseWeight),
         ),
         _ChoiceCard(
@@ -858,7 +1054,6 @@ class _GoalStep extends StatelessWidget {
           subtitle: 'Stay at current weight',
           selected: selected == GoalType.maintain,
           icon: Icons.graphic_eq_rounded,
-          iconGradient: const [Color(0xFF3B82F6), Color(0xFF06B6D4)],
           onTap: () => onSelected(GoalType.maintain),
         ),
         _ChoiceCard(
@@ -866,7 +1061,6 @@ class _GoalStep extends StatelessWidget {
           subtitle: 'Build strength and mass',
           selected: selected == GoalType.gainWeight,
           icon: Icons.trending_up_rounded,
-          iconGradient: const [Color(0xFF22C55E), Color(0xFF10B981)],
           onTap: () => onSelected(GoalType.gainWeight),
         ),
         _ChoiceCard(
@@ -874,7 +1068,6 @@ class _GoalStep extends StatelessWidget {
           subtitle: 'Monitor nutrition habits',
           selected: selected == GoalType.trackOnly,
           icon: Icons.my_location_rounded,
-          iconGradient: const [Color(0xFFA855F7), Color(0xFFEC4899)],
           onTap: () => onSelected(GoalType.trackOnly),
         ),
       ],
@@ -898,8 +1091,8 @@ class _SampleProfileCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF4FF),
-        border: Border.all(color: const Color(0xFFC9D8FF)),
+        color: AppColors.primaryContainer,
+        border: Border.all(color: AppColors.divider),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
@@ -913,7 +1106,7 @@ class _SampleProfileCard extends StatelessWidget {
           Text(
             'Sample details: female · 30 years · ${heightUnit.format(165)} · '
             '${weightUnit.format(65)}',
-            style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
+            style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -939,7 +1132,10 @@ class _BasicProfileStep extends StatelessWidget {
   final TextEditingController feetController;
   final TextEditingController inchesController;
   final TextEditingController weightController;
-  final String? errorText;
+  final Widget? sexError;
+  final Widget? ageError;
+  final Widget? heightError;
+  final Widget? weightError;
   final ValueChanged<SexType> onSexChanged;
   final ValueChanged<String> onAgeChanged;
   final ValueChanged<String> onHeightChanged;
@@ -956,7 +1152,10 @@ class _BasicProfileStep extends StatelessWidget {
     required this.feetController,
     required this.inchesController,
     required this.weightController,
-    required this.errorText,
+    this.sexError,
+    this.ageError,
+    this.heightError,
+    this.weightError,
     required this.onSexChanged,
     required this.onAgeChanged,
     required this.onHeightChanged,
@@ -994,12 +1193,15 @@ class _BasicProfileStep extends StatelessWidget {
             ),
           ],
         ),
+        if (sexError != null)
+          Padding(padding: const EdgeInsets.only(top: 6), child: sexError!),
         const SizedBox(height: 18),
         _LabeledInput(
           controller: ageController,
           label: 'Age',
           hint: 'e.g. 24',
           onChanged: onAgeChanged,
+          error: ageError,
         ),
         const SizedBox(height: 14),
         OverflowBar(
@@ -1025,6 +1227,7 @@ class _BasicProfileStep extends StatelessWidget {
             controller: heightController,
             label: 'Height, cm',
             hint: 'e.g. 178',
+            error: heightError,
             onChanged: onHeightChanged,
           )
         else
@@ -1049,6 +1252,8 @@ class _BasicProfileStep extends StatelessWidget {
               ),
             ],
           ),
+        if (heightUnit != HeightUnit.cm && heightError != null)
+          Padding(padding: const EdgeInsets.only(top: 6), child: heightError!),
         const SizedBox(height: 14),
         OverflowBar(
           alignment: MainAxisAlignment.spaceBetween,
@@ -1073,14 +1278,8 @@ class _BasicProfileStep extends StatelessWidget {
           label: 'Weight, ${weightUnit.name}',
           hint: weightUnit == WeightUnit.kg ? 'e.g. 82' : 'e.g. 181',
           onChanged: onWeightChanged,
+          error: weightError,
         ),
-        if (errorText != null) ...[
-          const SizedBox(height: 12),
-          Text(
-            errorText!,
-            style: const TextStyle(color: Colors.red, fontSize: 14),
-          ),
-        ],
       ],
     );
   }
@@ -1101,7 +1300,6 @@ class _ActivityStep extends StatelessWidget {
           subtitle: 'Mostly sitting, little exercise',
           selected: selected == ActivityLevel.sedentary,
           icon: Icons.chair_outlined,
-          iconGradient: const [Color(0xFF9CA3AF), Color(0xFF6B7280)],
           onTap: () => onSelected(ActivityLevel.sedentary),
         ),
         _ChoiceCard(
@@ -1109,7 +1307,6 @@ class _ActivityStep extends StatelessWidget {
           subtitle: 'Light workouts 1-2 times/week',
           selected: selected == ActivityLevel.lightlyActive,
           icon: Icons.person_outline_rounded,
-          iconGradient: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
           onTap: () => onSelected(ActivityLevel.lightlyActive),
         ),
         _ChoiceCard(
@@ -1117,7 +1314,6 @@ class _ActivityStep extends StatelessWidget {
           subtitle: 'Moderate activity (3-5 workouts/week)',
           selected: selected == ActivityLevel.moderatelyActive,
           icon: Icons.fitness_center_rounded,
-          iconGradient: const [Color(0xFF22C55E), Color(0xFF10B981)],
           onTap: () => onSelected(ActivityLevel.moderatelyActive),
         ),
         _ChoiceCard(
@@ -1125,7 +1321,6 @@ class _ActivityStep extends StatelessWidget {
           subtitle: 'High activity (6-7 workouts/week)',
           selected: selected == ActivityLevel.veryActive,
           icon: Icons.local_fire_department_outlined,
-          iconGradient: const [Color(0xFFF97316), Color(0xFFEF4444)],
           onTap: () => onSelected(ActivityLevel.veryActive),
         ),
       ],
@@ -1157,7 +1352,6 @@ class _PaceStep extends StatelessWidget {
         subtitle: 'No deficit or surplus',
         selected: selected == TargetPace.maintain,
         icon: Icons.horizontal_rule_rounded,
-        iconGradient: const [Color(0xFF3B82F6), Color(0xFF2563EB)],
         onTap: () => onSelected(TargetPace.maintain),
         badge: 'Recommended',
       );
@@ -1171,7 +1365,6 @@ class _PaceStep extends StatelessWidget {
             subtitle: 'Controlled gain',
             selected: selected == TargetPace.leanBulk,
             icon: Icons.trending_up_rounded,
-            iconGradient: const [Color(0xFF22C55E), Color(0xFF059669)],
             onTap: () => onSelected(TargetPace.leanBulk),
             footnote: _dailyAdjustment(TargetPace.leanBulk),
           ),
@@ -1180,7 +1373,6 @@ class _PaceStep extends StatelessWidget {
             subtitle: 'Faster gain',
             selected: selected == TargetPace.moderateBulk,
             icon: Icons.flash_on_rounded,
-            iconGradient: const [Color(0xFFF97316), Color(0xFFEF4444)],
             onTap: () => onSelected(TargetPace.moderateBulk),
             footnote: _dailyAdjustment(TargetPace.moderateBulk),
           ),
@@ -1195,7 +1387,6 @@ class _PaceStep extends StatelessWidget {
           subtitle: 'Easier to sustain',
           selected: selected == TargetPace.slow,
           icon: Icons.adjust_rounded,
-          iconGradient: const [Color(0xFF22C55E), Color(0xFF06B6D4)],
           onTap: () => onSelected(TargetPace.slow),
           footnote: _dailyAdjustment(TargetPace.slow),
         ),
@@ -1204,7 +1395,6 @@ class _PaceStep extends StatelessWidget {
           subtitle: 'Steady progress',
           selected: selected == TargetPace.balanced,
           icon: Icons.trending_up_rounded,
-          iconGradient: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
           onTap: () => onSelected(TargetPace.balanced),
           badge: 'Recommended',
           footnote: _dailyAdjustment(TargetPace.balanced),
@@ -1214,7 +1404,6 @@ class _PaceStep extends StatelessWidget {
           subtitle: 'More aggressive',
           selected: selected == TargetPace.fast,
           icon: Icons.bolt_rounded,
-          iconGradient: const [Color(0xFFF97316), Color(0xFFEF4444)],
           onTap: () => onSelected(TargetPace.fast),
           footnote: _dailyAdjustment(TargetPace.fast),
         ),
@@ -1249,7 +1438,6 @@ class _MacroStep extends StatelessWidget {
           subtitle: 'Balanced macro targets',
           selected: selected == MacroProfile.balanced,
           icon: Icons.balance_rounded,
-          iconGradient: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
           onTap: () => onSelected(MacroProfile.balanced),
           badge: 'Recommended',
           footnote:
@@ -1261,7 +1449,6 @@ class _MacroStep extends StatelessWidget {
           subtitle: 'Higher protein target',
           selected: selected == MacroProfile.highProtein,
           icon: Icons.set_meal_outlined,
-          iconGradient: const [Color(0xFFFB7185), Color(0xFFEF4444)],
           onTap: () => onSelected(MacroProfile.highProtein),
           footnote:
               'Protein ${weightUnit.formatNutrientRate(highProtein.protein)}',
@@ -1271,7 +1458,6 @@ class _MacroStep extends StatelessWidget {
           subtitle: 'Lower carbs, higher fats',
           selected: selected == MacroProfile.lowCarb,
           icon: Icons.grain_outlined,
-          iconGradient: const [Color(0xFF22C55E), Color(0xFF10B981)],
           onTap: () => onSelected(MacroProfile.lowCarb),
           footnote: 'Fat priority with carbs from remaining calories',
         ),
@@ -1282,145 +1468,87 @@ class _MacroStep extends StatelessWidget {
   }
 }
 
-class _ResultStep extends StatelessWidget {
+class _PlanSummary extends StatelessWidget {
   final OnboardingResult result;
-  final Future<void> Function() onStart;
-  final bool isSubmitting;
-  final VoidCallback onEdit;
 
-  const _ResultStep({
-    required this.result,
-    required this.onStart,
-    required this.isSubmitting,
-    required this.onEdit,
-  });
+  const _PlanSummary({required this.result});
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Step 6 of 6',
-              style: TextStyle(fontSize: 16, color: Color(0xFF525A6E)),
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: const LinearProgressIndicator(
-                value: 1,
-                minHeight: 5,
-                backgroundColor: Color(0xFFD5D8E0),
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
-              ),
-            ),
-            const SizedBox(height: 24),
-            const Text(
-              'Your plan is ready',
-              style: TextStyle(fontSize: 34, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Based on your goal and activity level',
-              style: TextStyle(fontSize: 16, color: Color(0xFF4A5568)),
-            ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFDCE1EB)),
-              ),
-              child: Column(
+    final plan = result.plan;
+    final goal = switch (result.goalType) {
+      GoalType.loseWeight => 'Lose fat',
+      GoalType.maintain => 'Maintain weight',
+      GoalType.gainWeight => 'Gain muscle',
+      GoalType.trackOnly => 'Track nutrition',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: AppColors.calories,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  _ResultRow(
-                    label: 'Daily calories',
-                    value: '${result.plan.calorieTarget} kcal',
+                  const Text(
+                    'Daily calories',
+                    style: TextStyle(
+                      color: AppColors.calorieProgress,
+                      fontSize: 14,
+                    ),
                   ),
-                  _ResultRow(
-                    label: 'Protein',
-                    value: '${result.plan.proteinTargetG} g',
-                  ),
-                  _ResultRow(
-                    label: 'Fat',
-                    value: '${result.plan.fatTargetG} g',
-                  ),
-                  _ResultRow(
-                    label: 'Carbs',
-                    value: '${result.plan.carbsTargetG} g',
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.surface.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        goal,
+                        style: const TextStyle(
+                          color: AppColors.surface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-            const Spacer(),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size.fromHeight(58),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                ),
-                onPressed: isSubmitting ? null : () => onStart(),
-                child: const Text(
-                  'Start tracking',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              const SizedBox(height: 6),
+              Text(
+                '${plan.calorieTarget} kcal',
+                style: const TextStyle(
+                  color: AppColors.surface,
+                  fontSize: 36,
+                  fontWeight: FontWeight.w700,
+                  height: 1.1,
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(54),
-                  side: const BorderSide(color: Color(0xFF2563EB)),
-                  foregroundColor: const Color(0xFF2563EB),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: isSubmitting ? null : onEdit,
-                child: const Text('Edit targets'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _ResultRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _ResultRow({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 16, color: Color(0xFF4A5568)),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
+        const SizedBox(height: 12),
+        MacroGrid(
+          protein: (amount: '${plan.proteinTargetG} g', progress: null),
+          carbs: (amount: '${plan.carbsTargetG} g', progress: null),
+          fats: (amount: '${plan.fatTargetG} g', progress: null),
+        ),
+      ],
     );
   }
 }
@@ -1430,7 +1558,6 @@ class _ChoiceCard extends StatelessWidget {
   final String subtitle;
   final bool selected;
   final IconData icon;
-  final List<Color> iconGradient;
   final VoidCallback onTap;
   final String? badge;
   final String? footnote;
@@ -1440,7 +1567,6 @@ class _ChoiceCard extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.icon,
-    required this.iconGradient,
     required this.onTap,
     this.badge,
     this.footnote,
@@ -1450,98 +1576,111 @@ class _ChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFFEFF4FF) : Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: selected
-                  ? const Color(0xFF2563EB)
-                  : const Color(0xFFD6DBE5),
+      child: Semantics(
+        selected: selected,
+        child: Material(
+          color: selected ? AppColors.selectedOption : AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: selected ? AppColors.primary : AppColors.divider,
               width: selected ? 2 : 1.2,
             ),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: LinearGradient(colors: iconGradient),
-                ),
-                child: Icon(icon, color: Colors.white, size: 34),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w700,
-                      ),
+          clipBehavior: Clip.antiAlias,
+          animationDuration: const Duration(milliseconds: 140),
+          child: InkWell(
+            onTap: onTap,
+            focusColor: AppColors.primary.withValues(alpha: 0.16),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(11),
+                      color: selected
+                          ? AppColors.surface
+                          : AppColors.background,
                     ),
-                    if (badge != null) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          badge!,
+                    child: Icon(
+                      icon,
+                      color: selected ? AppColors.primary : AppColors.mutedText,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
                           style: const TextStyle(
-                            color: Colors.white,
+                            fontSize: 17,
+                            color: AppColors.text,
                             fontWeight: FontWeight.w700,
-                            fontSize: 14,
                           ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        color: Color(0xFF334155),
+                        if (badge != null) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: AppColors.mutedText,
+                          ),
+                        ),
+                        if (footnote != null) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            footnote!,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.mutedText,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (selected) ...[
+                    const SizedBox(width: 8),
+                    const CircleAvatar(
+                      radius: 13,
+                      backgroundColor: AppColors.primary,
+                      child: Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 16,
                       ),
                     ),
-                    if (footnote != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        footnote!,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              if (selected)
-                const CircleAvatar(
-                  radius: 13,
-                  backgroundColor: Color(0xFF2563EB),
-                  child: Icon(
-                    Icons.check_rounded,
-                    color: Colors.white,
-                    size: 16,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1569,16 +1708,16 @@ class _ChipButton extends StatelessWidget {
         height: 48,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF2563EB) : Colors.white,
+          color: selected ? AppColors.primary : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? const Color(0xFF2563EB) : const Color(0xFFD6DBE5),
+            color: selected ? AppColors.primary : AppColors.outline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : const Color(0xFF0F172A),
+            color: selected ? Colors.white : AppColors.text,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -1591,6 +1730,7 @@ class _LabeledInput extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String hint;
+  final Widget? error;
   final ValueChanged<String> onChanged;
 
   const _LabeledInput({
@@ -1598,6 +1738,7 @@ class _LabeledInput extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.onChanged,
+    this.error,
   });
 
   @override
@@ -1606,18 +1747,23 @@ class _LabeledInput extends StatelessWidget {
       controller: controller,
       onChanged: onChanged,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      style: const TextStyle(color: AppColors.text),
       decoration: InputDecoration(
         labelText: label,
+        labelStyle: const TextStyle(color: AppColors.mutedText),
         hintText: hint,
+        hintStyle: const TextStyle(color: AppColors.mutedText),
+        error: error,
         filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD6DBE5)),
-        ),
+        fillColor: AppColors.surface,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: Color(0xFFD6DBE5)),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.outline),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
       ),
     );

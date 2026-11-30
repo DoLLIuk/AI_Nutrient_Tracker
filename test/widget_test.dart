@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:my_new_app/analytics.dart';
+import 'package:my_new_app/app_colors.dart';
 import 'package:my_new_app/main.dart';
 import 'package:my_new_app/onboarding.dart';
 import 'package:my_new_app/photo_food/api_error.dart';
@@ -887,6 +888,37 @@ void main() {
     expect(find.byKey(const Key('onboarding-back')), findsNothing);
   });
 
+  testWidgets(
+    'welcome shows the meal estimate and actions on a compact screen',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 568));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OnboardingFlow(
+            onCompleted: (_) async {},
+            onExploreSample: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Get started').hitTestable(), findsOneWidget);
+      expect(
+        find.text('Explore the sample plan').hitTestable(),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('709 kcal'));
+      await tester.pumpAndSettle();
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      for (final label in ['Calorie estimate', '709 kcal']) {
+        expect(viewport.contains(tester.getCenter(find.text(label))), isTrue);
+      }
+      expect(find.text('Get started').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('onboarding back from Result returns to Macro step', (
     tester,
   ) async {
@@ -944,10 +976,69 @@ void main() {
     }
 
     expect(find.text('Your plan is ready'), findsOneWidget);
+    await tester.tap(find.text('Edit macro preference'));
+    await tester.pumpAndSettle();
+    expect(find.text('Macro preference'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('onboarding-back')));
     await tester.pumpAndSettle();
     expect(find.text('Macro preference'), findsOneWidget);
   });
+
+  testWidgets(
+    'restores the only maintenance pace and clears it for gain goals',
+    (tester) async {
+      final draft = OnboardingDraft.fromJson({
+        'step': 4,
+        'goalType': 'maintain',
+        'sexType': 'female',
+        'ageText': '30',
+        'heightText': '165',
+        'weightText': '65',
+        'activityLevel': 'lightlyActive',
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OnboardingFlow(initialDraft: draft, onCompleted: (_) async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      final back = find.byKey(const Key('onboarding-back'));
+      final next = find.widgetWithText(FilledButton, 'Continue');
+      expect(find.text('Maintain calories'), findsOneWidget);
+      expect(tester.widget<FilledButton>(next).onPressed, isNotNull);
+      await tap(next);
+      expect(find.text('Macro preference'), findsOneWidget);
+      await tap(next);
+      expect(find.text('Maintain weight'), findsOneWidget);
+      expect(find.text('104 g'), findsOneWidget);
+      expect(find.text('250 g'), findsOneWidget);
+      expect(find.text('52 g'), findsOneWidget);
+      await tap(back);
+
+      for (var step = 5; step > 1; step--) {
+        await tap(back);
+      }
+      await tap(find.text('Gain muscle'));
+      await tap(next);
+      await tap(next);
+      await tap(next);
+
+      expect(find.text('Lean bulk'), findsOneWidget);
+      expect(tester.widget<FilledButton>(next).onPressed, isNull);
+      await tap(find.text('Lean bulk'));
+      await tap(next);
+      expect(find.text('Macro preference'), findsOneWidget);
+    },
+  );
 
   testWidgets('onboarding profile shows e.g. placeholders', (tester) async {
     final controller = PhotoFoodController(
@@ -3131,7 +3222,7 @@ void main() {
     );
     expect(
       (lunchTile.decoration! as BoxDecoration).color,
-      const Color(0xFFEFF4FF),
+      AppColors.primaryContainer,
     );
     expect((breakfastTile.decoration! as BoxDecoration).color, Colors.white);
   });
