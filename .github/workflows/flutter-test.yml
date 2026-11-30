@@ -30,7 +30,9 @@ jobs:
         run: flutter pub get
 
       - name: Run static analysis
-        run: flutter analyze
+        # New Flutter releases can emit SDK migration notices at info severity.
+        # Keep errors and warnings fatal without blocking releases on notices.
+        run: flutter analyze --no-fatal-infos
 
       - name: Run test suite
         run: flutter test
