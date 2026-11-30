@@ -24,15 +24,14 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.41.2'
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Run static analysis
-        # New Flutter releases can emit SDK migration notices at info severity.
-        # Keep errors and warnings fatal without blocking releases on notices.
-        run: flutter analyze --no-fatal-infos
+        run: flutter analyze
 
       - name: Run test suite
         run: flutter test
@@ -57,6 +56,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.41.2'
           cache: true
 
       - name: Use Java 17 for Flutter
