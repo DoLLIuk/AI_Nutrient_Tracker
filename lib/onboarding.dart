@@ -317,10 +317,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      extendBodyBehindAppBar: _step == 0,
+      backgroundColor: _step == 0
+          ? const Color(0xFFF6F7F2)
+          : const Color(0xFFF4F5F8),
       appBar: AppBar(
         backgroundColor: _step == 0
-            ? Colors.transparent
+            ? const Color(0xFFF6F7F2)
             : const Color(0xFFF4F5F8),
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -339,7 +341,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           },
           icon: Icon(
             Icons.arrow_back_ios_new_rounded,
-            color: _step == 0 ? Colors.white : const Color(0xFF0F172A),
+            color: _step == 0
+                ? const Color(0xFF173E32)
+                : const Color(0xFF0F172A),
           ),
         ),
         actions: [
@@ -569,86 +573,122 @@ class _WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF4F63E8), Color(0xFF7B31F0)],
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
-          child: Column(
-            children: [
-              const Spacer(),
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(34),
-                ),
-                child: const Center(
-                  child: Text('🍎', style: TextStyle(fontSize: 54)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxHeight < 650;
+        final imageHeight = (constraints.maxHeight * (compact ? 0.34 : 0.40))
+            .clamp(180.0, 340.0);
+
+        return SafeArea(
+          top: false,
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: imageHeight,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: const Color(0xFFDCE3D8)),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1424352C),
+                              blurRadius: 28,
+                              offset: Offset(0, 12),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.asset(
+                          'assets/demo_food/salmon_quinoa.jpg',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                        ),
+                      ),
+                      SizedBox(height: compact ? 26 : 34),
+                      const Text(
+                        'Track calories from food photos',
+                        style: TextStyle(
+                          fontSize: 34,
+                          height: 1.1,
+                          letterSpacing: -1.3,
+                          color: Color(0xFF1D2A25),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Log meals, track calories and macros, and stay on plan.',
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1.5,
+                          color: Color(0xFF65716A),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 38),
-              const Text(
-                'Track calories from food photos',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 31,
-                  height: 1.15,
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Log meals, track calories and macros, and stay on plan.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 18,
-                  color: Colors.white.withValues(alpha: 0.9),
-                  height: 1.3,
-                ),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF2563EB),
-                    minimumSize: const Size.fromHeight(66),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(22),
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF173E32),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(60),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                            ),
+                            onPressed: onContinue,
+                            child: const Text(
+                              'Get started',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (onExploreSample != null) ...[
+                          const SizedBox(height: 8),
+                          TextButton(
+                            key: const Key('onboarding-explore-sample'),
+                            onPressed: onExploreSample,
+                            child: const Text(
+                              'Explore the sample plan',
+                              style: TextStyle(
+                                color: Color(0xFF173E32),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  onPressed: onContinue,
-                  child: const Text(
-                    'Get started',
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
-                  ),
                 ),
               ),
-              if (onExploreSample != null) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  key: const Key('onboarding-explore-sample'),
-                  onPressed: onExploreSample,
-                  child: const Text(
-                    'Explore the sample plan',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
