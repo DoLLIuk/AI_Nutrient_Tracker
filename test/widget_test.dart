@@ -29,9 +29,225 @@ Future<void> _enterManualMealValue(
   return tester.enterText(_mealInput(field), value);
 }
 
+Future<void> _selectUnit(WidgetTester tester, String key, String label) async {
+  final option = find.descendant(
+    of: find.byKey(Key(key)),
+    matching: find.text(label),
+  );
+  await tester.ensureVisible(option);
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    binding.platformDispatcher.localeTestValue = const Locale('en', 'GB');
+  });
+  tearDown(binding.platformDispatcher.clearLocaleTestValue);
+
+  testWidgets('measurement units carry the US onboarding choice into profile', (
+    tester,
+  ) async {
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    await tester.pumpWidget(const MyApp(enableDemoQuickStart: false));
+    await tester.pumpAndSettle();
+
+    Future<void> tapText(String label) async {
+      await tester.ensureVisible(find.text(label).first);
+      await tester.tap(find.text(label).first);
+      await tester.pumpAndSettle();
+    }
+
+    await tapText('Get started');
+    await tapText('Lose fat');
+    await tapText('Continue');
+    expect(find.widgetWithText(TextField, 'Feet'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Weight, lb'), findsOneWidget);
+    await tapText('Male');
+    await tester.enterText(find.widgetWithText(TextField, 'Age'), '28');
+    await _selectUnit(tester, 'onboarding-height-unit', 'cm');
+    await _selectUnit(tester, 'onboarding-weight-unit', 'kg');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Height, cm'),
+      '177.777',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Weight, kg'),
+      '82.345',
+    );
+    await _selectUnit(tester, 'onboarding-height-unit', 'ft + in');
+    await _selectUnit(tester, 'onboarding-weight-unit', 'lb');
+    expect(find.widgetWithText(TextField, 'Feet'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '10'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '181.5'), findsOneWidget);
+    await _selectUnit(tester, 'onboarding-height-unit', 'cm');
+
+    await tapText('Continue');
+    await tapText('Lightly active');
+    await tapText('Continue');
+    expect(find.text('-400 kcal/day'), findsOneWidget);
+    await tapText('Balanced');
+    await tapText('Continue');
+    expect(find.text('Protein 0.91 g/lb, Fat 0.36 g/lb'), findsOneWidget);
+    await tapText('Continue');
+    await tapText('Start tracking');
+
+    final prefs = await SharedPreferences.getInstance();
+    final result = jsonDecode(prefs.getString('app.onboarding.result')!) as Map;
+    expect(result['heightCm'], 177.777);
+    expect(result['weightKg'], 82.345);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MyApp(enableDemoQuickStart: false));
+    await tester.pumpAndSettle();
+    await tapText('Profile');
+    expect(find.text('178 cm'), findsOneWidget);
+    expect(find.text('181.5 lb'), findsOneWidget);
+    expect(find.text('cm · lb · oz'), findsOneWidget);
+  });
+
+  testWidgets('measurement units are independent on a narrow settings screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(350, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    await tester.pumpWidget(MyApp(onboardingResult: _testOnboardingResult()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('180 cm'), findsOneWidget);
+    expect(find.text('82 kg'), findsOneWidget);
+    final settings = find.text('Profile settings');
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    await _selectUnit(tester, 'settings-height-unit', 'ft + in');
+    await _selectUnit(tester, 'settings-body-weight-unit', 'lb');
+    await _selectUnit(tester, 'settings-food-weight-unit', 'oz');
+    await _selectUnit(tester, 'settings-food-weight-unit', 'g');
+
+    final editProfile = find.text('Edit your goal, body data, and daily plan');
+    await tester.ensureVisible(editProfile);
+    await tester.tap(editProfile);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Feet'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Weight, lb'), findsOneWidget);
+    await _selectUnit(tester, 'onboarding-weight-unit', 'kg');
+    await tester.tap(find.byKey(const Key('onboarding-back')));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text('ft + in · lb · g'), findsOneWidget);
+    expect(find.text('180.8 lb'), findsOneWidget);
+    expect(find.text('25.3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('measurement units convert AI and edited portions to grams', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(350, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+    final repository = _FakeRepository(
+      requiresConfirmation: true,
+      estimatedPortion: 500,
+    );
+    final controller = PhotoFoodController(
+      repository: repository,
+      photoPicker: _FakePicker(
+        file: XFile.fromData(Uint8List.fromList([1, 2, 3]), name: 'fake.jpg'),
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MyApp(controller: controller, skipOnboarding: true),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> tapKey(String key) async {
+      final button = find.byKey(Key(key));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tapKey('fab-add');
+    await tapKey('pick-gallery');
+    await tapKey('clarification-skip');
+    expect(find.text('AI estimate: 17.6 oz (500 g)'), findsOneWidget);
+    final field = find.byKey(const Key('portion-input'));
+    expect(
+      tester.widget<TextField>(field).decoration!.labelText,
+      'Total food weight (oz)',
+    );
+    await tester.enterText(field, '71');
+    await tester.pumpAndSettle();
+    await tapKey('portion-confirm');
+    expect(
+      find.text('Portion must be between 0.0353 and 70.5479 oz.'),
+      findsOneWidget,
+    );
+    expect(repository.lastConfirmedGrams, isNull);
+
+    await tester.enterText(field, '8,5');
+    await tester.pumpAndSettle();
+    expect(find.text('≈ 241 g'), findsOneWidget);
+    await tapKey('portion-confirm');
+    const originalGrams = 8.5 * 28.349523125;
+    expect(repository.lastConfirmedGrams, closeTo(originalGrams, 1e-9));
+    expect(find.text('8.5 oz (241 g)'), findsOneWidget);
+
+    await tapKey('latest-added-card');
+    expect(find.text('Portion: 8.5 oz (241 g)'), findsOneWidget);
+    expect(find.text('Per 100 g'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(_mealInput('weight')).decoration!.suffixText,
+      'oz',
+    );
+    expect(
+      tester.widget<TextField>(_mealInput('protein')).decoration!.suffixText,
+      'g',
+    );
+    await tapKey('manual-meal-submit');
+
+    final prefs = await SharedPreferences.getInstance();
+    Map meal() =>
+        (jsonDecode(prefs.getString('app.meals')!) as List).single as Map;
+    expect(meal()['portionG'], closeTo(originalGrams, 1e-9));
+    await tapKey('latest-added-card');
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await _enterManualMealValue(tester, 'weight', '16');
+    await tester.pumpAndSettle();
+    expect(find.text('≈ 453.6 g'), findsOneWidget);
+    await tapKey('manual-meal-submit');
+    expect(meal()['portionG'], closeTo(453.59237, 1e-9));
+    expect(meal()['proteinG'], closeTo(453.59237 * 0.04, 1e-9));
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Profile settings'));
+    await tester.tap(find.text('Profile settings'));
+    await tester.pumpAndSettle();
+    await _selectUnit(tester, 'settings-food-weight-unit', 'g');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.text('453.6 g'), findsOneWidget);
+    expect(meal()['portionG'], closeTo(453.59237, 1e-9));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(
@@ -110,13 +326,13 @@ void main() {
       activityLevel: null,
       targetPace: null,
       macroProfile: MacroProfile.balanced,
-      heightUnit: HeightUnit.cm,
-      weightUnit: WeightUnit.kg,
+      heightUnit: HeightUnit.ftIn,
+      weightUnit: WeightUnit.lb,
       ageText: '30',
-      heightText: '165',
-      feetText: '',
-      inchesText: '',
-      weightText: '65',
+      heightText: '',
+      feetText: '5',
+      inchesText: '5',
+      weightText: '143',
     );
     SharedPreferences.setMockInitialValues({
       'app.demo.full_onboarding': true,
@@ -126,6 +342,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Basic profile'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Feet'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Weight, lb'), findsOneWidget);
+    expect(find.text('143'), findsOneWidget);
     expect(find.byKey(const Key('onboarding-explore-sample')), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding-explore-sample')));
     await tester.pumpAndSettle();
@@ -3224,13 +3443,16 @@ class _HeldAnalysisRepository extends _FakeRepository {
 
 class _FakeRepository implements PhotoFoodRepository {
   final bool requiresConfirmation;
+  final double? estimatedPortion;
   final List<DishCategory> clarificationCategories;
   PhotoClarificationInput? lastClarification;
   String? lastLocale;
+  double? lastConfirmedGrams;
   int analyzeCallCount = 0;
 
   _FakeRepository({
     this.requiresConfirmation = false,
+    this.estimatedPortion,
     this.clarificationCategories = const [],
   });
 
@@ -3267,7 +3489,8 @@ class _FakeRepository implements PhotoFoodRepository {
       ),
       meta: Meta(
         needsConfirmation: requiresConfirmation,
-        estimatedPortionG: requiresConfirmation ? 240 : 250,
+        estimatedPortionG:
+            estimatedPortion ?? (requiresConfirmation ? 240 : 250),
         portionBasis: requiresConfirmation ? 'visual estimate' : 'model',
         confirmationSource: null,
         totalsAreEstimate: true,
@@ -3288,7 +3511,10 @@ class _FakeRepository implements PhotoFoodRepository {
     double? portionG,
     bool useAiEstimate = false,
   }) async {
-    final confirmed = useAiEstimate ? 240.0 : (portionG ?? 0.0);
+    lastConfirmedGrams = portionG;
+    final confirmed = useAiEstimate
+        ? (estimatedPortion ?? 240.0)
+        : (portionG ?? 0.0);
     return PhotoFoodResponse(
       requestId: requestId,
       item: const Item(

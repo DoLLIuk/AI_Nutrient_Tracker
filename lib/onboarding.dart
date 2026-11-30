@@ -3,6 +3,11 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'measurement_units.dart';
+import 'measurement_units_scope.dart';
+
+export 'measurement_units.dart' show HeightUnit, WeightUnit;
+
 enum GoalType { loseWeight, maintain, gainWeight, trackOnly }
 
 enum SexType { male, female }
@@ -18,10 +23,6 @@ enum ActivityLevel {
 enum TargetPace { slow, balanced, fast, leanBulk, moderateBulk, maintain }
 
 enum MacroProfile { balanced, highProtein, lowCarb }
-
-enum HeightUnit { cm, ftIn }
-
-enum WeightUnit { kg, lb }
 
 class NutritionPlan {
   final int calorieTarget;
@@ -61,13 +62,20 @@ class OnboardingResult {
   });
 }
 
+typedef OnboardingCompletion = ({
+  OnboardingResult result,
+  HeightUnit heightUnit,
+  WeightUnit weightUnit,
+});
+
 class OnboardingFlow extends StatefulWidget {
-  final Future<void> Function(OnboardingResult result) onCompleted;
+  final Future<void> Function(OnboardingCompletion completion) onCompleted;
   final ValueChanged<OnboardingDraft>? onDraftChanged;
   final VoidCallback? onStarted;
   final VoidCallback? onExploreSample;
   final ValueChanged<int>? onStepViewed;
   final OnboardingDraft? initialDraft;
+  final MeasurementUnits initialUnits;
   final bool popOnBackAtEntryStep;
 
   const OnboardingFlow({
@@ -78,6 +86,7 @@ class OnboardingFlow extends StatefulWidget {
     this.onExploreSample,
     this.onStepViewed,
     this.initialDraft,
+    this.initialUnits = const MeasurementUnits(),
     this.popOnBackAtEntryStep = false,
   });
 
@@ -100,8 +109,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   final TextEditingController _inchesController = TextEditingController();
   final TextEditingController _weightController = TextEditingController();
 
-  HeightUnit _heightUnit = HeightUnit.cm;
-  WeightUnit _weightUnit = WeightUnit.kg;
+  late HeightUnit _heightUnit;
+  late WeightUnit _weightUnit;
+  // Retain the metric values behind generated or prefilled field text.
+  double? _preciseHeightCm;
+  double? _preciseWeightKg;
   String? _basicProfileError;
   bool _isCompleting = false;
   int? _lastReportedStep;
@@ -109,13 +121,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   void initState() {
     super.initState();
+    _heightUnit = widget.initialUnits.height;
+    _weightUnit = widget.initialUnits.bodyWeight;
     _restoreDraft(widget.initialDraft);
     _entryStep = _step;
-    _ageController.addListener(_notifyDraftChanged);
-    _heightController.addListener(_notifyDraftChanged);
-    _feetController.addListener(_notifyDraftChanged);
-    _inchesController.addListener(_notifyDraftChanged);
-    _weightController.addListener(_notifyDraftChanged);
     _notifyDraftChanged();
     _reportCurrentStepIfNeeded();
   }
@@ -130,6 +139,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     _macroProfile = draft.macroProfile;
     _heightUnit = draft.heightUnit;
     _weightUnit = draft.weightUnit;
+    _preciseHeightCm = draft.preciseHeightCm;
+    _preciseWeightKg = draft.preciseWeightKg;
     _ageController.text = draft.ageText;
     _heightController.text = draft.heightText;
     _feetController.text = draft.feetText;
@@ -152,6 +163,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       feetText: _feetController.text,
       inchesText: _inchesController.text,
       weightText: _weightController.text,
+      preciseHeightCm: _preciseHeightCm,
+      preciseWeightKg: _preciseWeightKg,
     );
   }
 
@@ -178,11 +191,9 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   void _continueWithSampleProfile() {
     _setStateAndNotify(() {
       _sexType = SexType.female;
-      _heightUnit = HeightUnit.cm;
-      _weightUnit = WeightUnit.kg;
       _ageController.text = '30';
-      _heightController.text = '165';
-      _weightController.text = '65';
+      _writeHeight(165);
+      _writeWeight(65);
       _basicProfileError = null;
     });
     if (_validateBasicProfile()) _nextStep();
@@ -216,7 +227,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     if (_isCompleting) return;
     setState(() => _isCompleting = true);
     try {
-      await widget.onCompleted(_buildResult());
+      await widget.onCompleted((
+        result: _buildResult(),
+        heightUnit: _heightUnit,
+        weightUnit: _weightUnit,
+      ));
     } finally {
       if (mounted) {
         setState(() => _isCompleting = false);
@@ -224,22 +239,69 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
   }
 
-  double? _toDouble(String raw) =>
-      double.tryParse(raw.trim().replaceAll(',', '.'));
   int? _toInt(String raw) => int.tryParse(raw.trim());
 
   double? _heightInCm() {
-    if (_heightUnit == HeightUnit.cm) return _toDouble(_heightController.text);
-    final feet = _toDouble(_feetController.text);
-    final inches = _toDouble(_inchesController.text);
+    if (_preciseHeightCm case final height?) return height;
+    if (_heightUnit == HeightUnit.cm) {
+      return parseMeasurement(_heightController.text);
+    }
+    final feet = parseMeasurement(_feetController.text);
+    final inches = parseMeasurement(_inchesController.text);
     if (feet == null || inches == null) return null;
-    return feet * 30.48 + inches * 2.54;
+    final height = HeightUnit.toCentimeters(feet, inches);
+    return height.isFinite ? height : null;
   }
 
   double? _weightInKg() {
-    final value = _toDouble(_weightController.text);
+    if (_preciseWeightKg case final weight?) return weight;
+    final value = parseMeasurement(_weightController.text);
     if (value == null) return null;
-    return _weightUnit == WeightUnit.kg ? value : value * 0.45359237;
+    return _weightUnit.toKilograms(value);
+  }
+
+  void _writeHeight(double? heightCm) {
+    _preciseHeightCm = heightCm;
+    if (_heightUnit == HeightUnit.cm) {
+      _heightController.text = heightCm == null
+          ? ''
+          : formatMeasurement(heightCm, 1);
+      return;
+    }
+    final height = heightCm == null
+        ? null
+        : HeightUnit.feetAndInches(heightCm, decimalPlaces: 1);
+    _feetController.text = height?.feet.toString() ?? '';
+    _inchesController.text = height == null
+        ? ''
+        : formatMeasurement(height.inches, 1);
+  }
+
+  void _writeWeight(double? weightKg) {
+    _preciseWeightKg = weightKg;
+    _weightController.text = weightKg == null
+        ? ''
+        : formatMeasurement(_weightUnit.fromKilograms(weightKg), 1);
+  }
+
+  void _selectHeightUnit(HeightUnit unit) {
+    if (unit == _heightUnit) return;
+    final height = _heightInCm();
+    _setStateAndNotify(() {
+      _heightUnit = unit;
+      _writeHeight(height);
+      _basicProfileError = null;
+    });
+  }
+
+  void _selectWeightUnit(WeightUnit unit) {
+    if (unit == _weightUnit) return;
+    final weight = _weightInKg();
+    _setStateAndNotify(() {
+      _weightUnit = unit;
+      _writeWeight(weight);
+      _basicProfileError = null;
+    });
   }
 
   _ProfileData? _buildProfileData() {
@@ -275,13 +337,20 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     }
     if (data.heightCm < 70 || data.heightCm > 220) {
       setState(
-        () => _basicProfileError = 'Height must be between 70 and 220 cm.',
+        () => _basicProfileError = _heightUnit == HeightUnit.cm
+            ? 'Height must be between 70 and 220 cm.'
+            : 'Height must be between ${_heightUnit.format(70, decimalPlaces: 1)} '
+                  'and ${_heightUnit.format(220, decimalPlaces: 1)}.',
       );
       return false;
     }
     if (data.weightKg < 30 || data.weightKg > 250) {
+      final min = (_weightUnit.fromKilograms(30) * 100).ceil() / 100;
+      final max = (_weightUnit.fromKilograms(250) * 100).floor() / 100;
       setState(
-        () => _basicProfileError = 'Weight must be between 30 and 250 kg.',
+        () => _basicProfileError =
+            'Weight must be between ${formatMeasurement(min, 2)} and '
+            '${formatMeasurement(max, 2)} ${_weightUnit.name}.',
       );
       return false;
     }
@@ -380,7 +449,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (kIsWeb) ...[
-                  _SampleProfileCard(onContinue: _continueWithSampleProfile),
+                  _SampleProfileCard(
+                    heightUnit: _heightUnit,
+                    weightUnit: _weightUnit,
+                    onContinue: _continueWithSampleProfile,
+                  ),
                   const SizedBox(height: 22),
                 ],
                 _BasicProfileStep(
@@ -394,10 +467,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   weightUnit: _weightUnit,
                   errorText: _basicProfileError,
                   onSexChanged: (v) => _setStateAndNotify(() => _sexType = v),
-                  onHeightUnitChanged: (v) =>
-                      _setStateAndNotify(() => _heightUnit = v),
-                  onWeightUnitChanged: (v) =>
-                      _setStateAndNotify(() => _weightUnit = v),
+                  onAgeChanged: (_) => _notifyDraftChanged(),
+                  onHeightChanged: (_) {
+                    _preciseHeightCm = null;
+                    _notifyDraftChanged();
+                  },
+                  onWeightChanged: (_) {
+                    _preciseWeightKg = null;
+                    _notifyDraftChanged();
+                  },
+                  onHeightUnitChanged: _selectHeightUnit,
+                  onWeightUnitChanged: _selectWeightUnit,
                 ),
               ],
             ),
@@ -437,6 +517,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             canContinue: true,
             onContinue: _nextStep,
             child: _MacroStep(
+              goalType: _goalType ?? GoalType.maintain,
+              weightUnit: _weightUnit,
               selected: _macroProfile,
               onSelected: (v) => _setStateAndNotify(() => _macroProfile = v),
               onSkip: _nextStep,
@@ -801,9 +883,15 @@ class _GoalStep extends StatelessWidget {
 }
 
 class _SampleProfileCard extends StatelessWidget {
+  final HeightUnit heightUnit;
+  final WeightUnit weightUnit;
   final VoidCallback onContinue;
 
-  const _SampleProfileCard({required this.onContinue});
+  const _SampleProfileCard({
+    required this.heightUnit,
+    required this.weightUnit,
+    required this.onContinue,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -822,9 +910,10 @@ class _SampleProfileCard extends StatelessWidget {
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 5),
-          const Text(
-            'Sample details: female · 30 years · 165 cm · 65 kg',
-            style: TextStyle(fontSize: 13, color: Color(0xFF475569)),
+          Text(
+            'Sample details: female · 30 years · ${heightUnit.format(165)} · '
+            '${weightUnit.format(65)}',
+            style: const TextStyle(fontSize: 13, color: Color(0xFF475569)),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -852,6 +941,9 @@ class _BasicProfileStep extends StatelessWidget {
   final TextEditingController weightController;
   final String? errorText;
   final ValueChanged<SexType> onSexChanged;
+  final ValueChanged<String> onAgeChanged;
+  final ValueChanged<String> onHeightChanged;
+  final ValueChanged<String> onWeightChanged;
   final ValueChanged<HeightUnit> onHeightUnitChanged;
   final ValueChanged<WeightUnit> onWeightUnitChanged;
 
@@ -866,6 +958,9 @@ class _BasicProfileStep extends StatelessWidget {
     required this.weightController,
     required this.errorText,
     required this.onSexChanged,
+    required this.onAgeChanged,
+    required this.onHeightChanged,
+    required this.onWeightChanged,
     required this.onHeightUnitChanged,
     required this.onWeightUnitChanged,
   });
@@ -900,19 +995,26 @@ class _BasicProfileStep extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 18),
-        _LabeledInput(controller: ageController, label: 'Age', hint: 'e.g. 24'),
+        _LabeledInput(
+          controller: ageController,
+          label: 'Age',
+          hint: 'e.g. 24',
+          onChanged: onAgeChanged,
+        ),
         const SizedBox(height: 14),
-        Row(
+        OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
           children: [
             const Text(
               'Height',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            const Spacer(),
-            _UnitToggle<HeightUnit>(
-              values: const [HeightUnit.cm, HeightUnit.ftIn],
+            MeasurementUnitSelector<HeightUnit>(
+              key: const Key('onboarding-height-unit'),
+              values: HeightUnit.values,
               selected: heightUnit,
-              labelBuilder: (v) => v == HeightUnit.cm ? 'cm' : 'ft+in',
+              label: (unit) => unit.label,
               onChanged: onHeightUnitChanged,
             ),
           ],
@@ -923,6 +1025,7 @@ class _BasicProfileStep extends StatelessWidget {
             controller: heightController,
             label: 'Height, cm',
             hint: 'e.g. 178',
+            onChanged: onHeightChanged,
           )
         else
           Row(
@@ -932,6 +1035,7 @@ class _BasicProfileStep extends StatelessWidget {
                   controller: feetController,
                   label: 'Feet',
                   hint: 'e.g. 5',
+                  onChanged: onHeightChanged,
                 ),
               ),
               const SizedBox(width: 10),
@@ -940,22 +1044,25 @@ class _BasicProfileStep extends StatelessWidget {
                   controller: inchesController,
                   label: 'Inches',
                   hint: 'e.g. 10',
+                  onChanged: onHeightChanged,
                 ),
               ),
             ],
           ),
         const SizedBox(height: 14),
-        Row(
+        OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: 8,
           children: [
             const Text(
               'Weight',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
-            const Spacer(),
-            _UnitToggle<WeightUnit>(
-              values: const [WeightUnit.kg, WeightUnit.lb],
+            MeasurementUnitSelector<WeightUnit>(
+              key: const Key('onboarding-weight-unit'),
+              values: WeightUnit.values,
               selected: weightUnit,
-              labelBuilder: (v) => v == WeightUnit.kg ? 'kg' : 'lb',
+              label: (unit) => unit.name,
               onChanged: onWeightUnitChanged,
             ),
           ],
@@ -963,8 +1070,9 @@ class _BasicProfileStep extends StatelessWidget {
         const SizedBox(height: 10),
         _LabeledInput(
           controller: weightController,
-          label: 'Weight, ${weightUnit == WeightUnit.kg ? 'kg' : 'lb'}',
+          label: 'Weight, ${weightUnit.name}',
           hint: weightUnit == WeightUnit.kg ? 'e.g. 82' : 'e.g. 181',
+          onChanged: onWeightChanged,
         ),
         if (errorText != null) ...[
           const SizedBox(height: 12),
@@ -1036,6 +1144,11 @@ class _PaceStep extends StatelessWidget {
     required this.onSelected,
   });
 
+  String _dailyAdjustment(TargetPace pace) {
+    final amount = _calorieAdjustment(goalType ?? GoalType.loseWeight, pace);
+    return '${amount > 0 ? '+' : ''}$amount kcal/day';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (goalType == GoalType.maintain || goalType == GoalType.trackOnly) {
@@ -1055,21 +1168,21 @@ class _PaceStep extends StatelessWidget {
         children: [
           _ChoiceCard(
             title: 'Lean bulk',
-            subtitle: 'Controlled gain, +250 kcal',
+            subtitle: 'Controlled gain',
             selected: selected == TargetPace.leanBulk,
             icon: Icons.trending_up_rounded,
             iconGradient: const [Color(0xFF22C55E), Color(0xFF059669)],
             onTap: () => onSelected(TargetPace.leanBulk),
-            footnote: '~0.3 lb/week',
+            footnote: _dailyAdjustment(TargetPace.leanBulk),
           ),
           _ChoiceCard(
             title: 'Moderate bulk',
-            subtitle: 'Faster gain, +350 kcal',
+            subtitle: 'Faster gain',
             selected: selected == TargetPace.moderateBulk,
             icon: Icons.flash_on_rounded,
             iconGradient: const [Color(0xFFF97316), Color(0xFFEF4444)],
             onTap: () => onSelected(TargetPace.moderateBulk),
-            footnote: '~0.6 lb/week',
+            footnote: _dailyAdjustment(TargetPace.moderateBulk),
           ),
         ],
       );
@@ -1079,31 +1192,31 @@ class _PaceStep extends StatelessWidget {
       children: [
         _ChoiceCard(
           title: 'Slow',
-          subtitle: 'Easier to sustain, -300 kcal',
+          subtitle: 'Easier to sustain',
           selected: selected == TargetPace.slow,
           icon: Icons.adjust_rounded,
           iconGradient: const [Color(0xFF22C55E), Color(0xFF06B6D4)],
           onTap: () => onSelected(TargetPace.slow),
-          footnote: '~0.5 lb/week',
+          footnote: _dailyAdjustment(TargetPace.slow),
         ),
         _ChoiceCard(
           title: 'Balanced',
-          subtitle: 'Steady progress, -400 kcal',
+          subtitle: 'Steady progress',
           selected: selected == TargetPace.balanced,
           icon: Icons.trending_up_rounded,
           iconGradient: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
           onTap: () => onSelected(TargetPace.balanced),
           badge: 'Recommended',
-          footnote: '~1 lb/week',
+          footnote: _dailyAdjustment(TargetPace.balanced),
         ),
         _ChoiceCard(
           title: 'Faster',
-          subtitle: 'More aggressive, -500 kcal',
+          subtitle: 'More aggressive',
           selected: selected == TargetPace.fast,
           icon: Icons.bolt_rounded,
           iconGradient: const [Color(0xFFF97316), Color(0xFFEF4444)],
           onTap: () => onSelected(TargetPace.fast),
-          footnote: '~1.5 lb/week',
+          footnote: _dailyAdjustment(TargetPace.fast),
         ),
       ],
     );
@@ -1111,11 +1224,15 @@ class _PaceStep extends StatelessWidget {
 }
 
 class _MacroStep extends StatelessWidget {
+  final GoalType goalType;
+  final WeightUnit weightUnit;
   final MacroProfile selected;
   final ValueChanged<MacroProfile> onSelected;
   final VoidCallback onSkip;
 
   const _MacroStep({
+    required this.goalType,
+    required this.weightUnit,
     required this.selected,
     required this.onSelected,
     required this.onSkip,
@@ -1123,6 +1240,8 @@ class _MacroStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final balanced = _macroRates(goalType, MacroProfile.balanced);
+    final highProtein = _macroRates(goalType, MacroProfile.highProtein);
     return Column(
       children: [
         _ChoiceCard(
@@ -1133,7 +1252,9 @@ class _MacroStep extends StatelessWidget {
           iconGradient: const [Color(0xFF60A5FA), Color(0xFF2563EB)],
           onTap: () => onSelected(MacroProfile.balanced),
           badge: 'Recommended',
-          footnote: 'Protein 1.6-1.8 g/kg, Fat 0.8 g/kg',
+          footnote:
+              'Protein ${weightUnit.formatNutrientRate(balanced.protein)}, '
+              'Fat ${weightUnit.formatNutrientRate(balanced.fat)}',
         ),
         _ChoiceCard(
           title: 'High protein',
@@ -1142,7 +1263,8 @@ class _MacroStep extends StatelessWidget {
           icon: Icons.set_meal_outlined,
           iconGradient: const [Color(0xFFFB7185), Color(0xFFEF4444)],
           onTap: () => onSelected(MacroProfile.highProtein),
-          footnote: 'Protein up to 2.0 g/kg while cutting',
+          footnote:
+              'Protein ${weightUnit.formatNutrientRate(highProtein.protein)}',
         ),
         _ChoiceCard(
           title: 'Low carb',
@@ -1469,17 +1591,20 @@ class _LabeledInput extends StatelessWidget {
   final TextEditingController controller;
   final String label;
   final String hint;
+  final ValueChanged<String> onChanged;
 
   const _LabeledInput({
     required this.controller,
     required this.label,
     required this.hint,
+    required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
+      onChanged: onChanged,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: label,
@@ -1494,62 +1619,6 @@ class _LabeledInput extends StatelessWidget {
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFFD6DBE5)),
         ),
-      ),
-    );
-  }
-}
-
-class _UnitToggle<T> extends StatelessWidget {
-  final List<T> values;
-  final T selected;
-  final String Function(T value) labelBuilder;
-  final ValueChanged<T> onChanged;
-
-  const _UnitToggle({
-    required this.values,
-    required this.selected,
-    required this.labelBuilder,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFD6DBE5)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: values
-            .map(
-              (value) => GestureDetector(
-                onTap: () => onChanged(value),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: value == selected
-                        ? const Color(0xFF2563EB)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    labelBuilder(value),
-                    style: TextStyle(
-                      color: value == selected
-                          ? Colors.white
-                          : const Color(0xFF334155),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            )
-            .toList(),
       ),
     );
   }
@@ -1591,6 +1660,22 @@ NutritionPlan calculateNutritionPlan({
     pace: pace,
   );
 
+  final rates = _macroRates(goalType, macroProfile);
+  final proteinG = rates.protein * weightKg;
+  final fatG = rates.fat * weightKg;
+  final carbsG = max(0.0, (calorieTarget - (proteinG * 4) - (fatG * 9)) / 4);
+  return NutritionPlan(
+    calorieTarget: calorieTarget.round(),
+    proteinTargetG: proteinG.round(),
+    fatTargetG: fatG.round(),
+    carbsTargetG: carbsG.round(),
+  );
+}
+
+({double protein, double fat}) _macroRates(
+  GoalType goalType,
+  MacroProfile macroProfile,
+) {
   final baseProteinPerKg = switch (goalType) {
     GoalType.loseWeight => 2.0,
     GoalType.maintain || GoalType.trackOnly => 1.6,
@@ -1608,15 +1693,7 @@ NutritionPlan calculateNutritionPlan({
     MacroProfile.lowCarb => 0.15,
   };
 
-  final proteinG = (baseProteinPerKg + proteinDelta) * weightKg;
-  final fatG = (0.8 + fatDelta) * weightKg;
-  final carbsG = max(0.0, (calorieTarget - (proteinG * 4) - (fatG * 9)) / 4);
-  return NutritionPlan(
-    calorieTarget: calorieTarget.round(),
-    proteinTargetG: proteinG.round(),
-    fatTargetG: fatG.round(),
-    carbsTargetG: carbsG.round(),
-  );
+  return (protein: baseProteinPerKg + proteinDelta, fat: 0.8 + fatDelta);
 }
 
 double _activityMultiplier(ActivityLevel level) {
@@ -1692,6 +1769,8 @@ class OnboardingDraft {
   final String feetText;
   final String inchesText;
   final String weightText;
+  final double? preciseHeightCm;
+  final double? preciseWeightKg;
 
   const OnboardingDraft({
     required this.step,
@@ -1707,6 +1786,8 @@ class OnboardingDraft {
     required this.feetText,
     required this.inchesText,
     required this.weightText,
+    this.preciseHeightCm,
+    this.preciseWeightKg,
   });
 
   Map<String, dynamic> toJson() => {
@@ -1723,6 +1804,8 @@ class OnboardingDraft {
     'feetText': feetText,
     'inchesText': inchesText,
     'weightText': weightText,
+    if (preciseHeightCm != null) 'preciseHeightCm': preciseHeightCm,
+    if (preciseWeightKg != null) 'preciseWeightKg': preciseWeightKg,
   };
 
   static OnboardingDraft? fromJson(Map<String, dynamic> json) {
@@ -1749,6 +1832,8 @@ class OnboardingDraft {
       feetText: (json['feetText'] as String?) ?? '',
       inchesText: (json['inchesText'] as String?) ?? '',
       weightText: (json['weightText'] as String?) ?? '',
+      preciseHeightCm: (json['preciseHeightCm'] as num?)?.toDouble(),
+      preciseWeightKg: (json['preciseWeightKg'] as num?)?.toDouble(),
     );
   }
 }

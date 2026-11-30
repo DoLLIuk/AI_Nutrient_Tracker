@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../measurement_units_scope.dart';
 import '../onboarding.dart';
 import 'account_settings_page.dart';
 import 'profile_labels.dart';
@@ -24,15 +25,16 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final units = MeasurementUnitsScope.of(context).units;
     final result = onboardingResult;
     final plan = result?.plan;
     final ageValue = result?.age.toString() ?? '--';
     final heightValue = result == null
         ? '--'
-        : '${result.heightCm.toStringAsFixed(0)} cm';
+        : units.height.format(result.heightCm);
     final weightValue = result == null
         ? '--'
-        : '${result.weightKg.toStringAsFixed(1)} kg';
+        : units.bodyWeight.format(result.weightKg);
     final bmi = result == null
         ? null
         : result.weightKg / pow(result.heightCm / 100, 2);
@@ -161,6 +163,37 @@ class ProfilePage extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            Material(
+              color: Colors.white,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFE4E8F0)),
+              ),
+              child: ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Profile settings'),
+                subtitle: Text(
+                  '${units.height.label} · ${units.bodyWeight.name} · '
+                  '${units.foodWeight.name}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AccountSettingsPage(
+                        onboardingResult: result,
+                        onResetOnboarding: onResetOnboarding,
+                        onEditProfile: onEditProfile,
+                        showDebugMealDetails: showDebugMealDetails,
+                        onDebugMealDetailsChanged: onDebugMealDetailsChanged,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 18),
             const Text(
               'Daily plan',
@@ -223,55 +256,6 @@ class ProfilePage extends StatelessWidget {
                     ],
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AccountSettingsPage(
-                      onboardingResult: result,
-                      onResetOnboarding: onResetOnboarding,
-                      onEditProfile: onEditProfile,
-                      showDebugMealDetails: showDebugMealDetails,
-                      onDebugMealDetailsChanged: onDebugMealDetailsChanged,
-                    ),
-                  ),
-                );
-              },
-              child: Ink(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 16,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE4E8F0)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.settings, size: 17, color: Color(0xFF606A84)),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Profile settings',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF293252),
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 19,
-                      color: Color(0xFF606A84),
-                    ),
-                  ],
-                ),
               ),
             ),
           ],

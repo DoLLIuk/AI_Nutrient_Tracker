@@ -26,6 +26,8 @@ Future<void> edit(WidgetTester tester, String field, String text) async {
 }
 
 Future<void> openBurger(WidgetTester tester) async {
+  tester.platformDispatcher.localeTestValue = const Locale('en', 'GB');
+  addTearDown(tester.platformDispatcher.clearLocaleTestValue);
   tester.view.physicalSize = const Size(800, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);

@@ -272,7 +272,7 @@ class HomeCoachEvaluator {
         state: CoachCardState.onTrack,
         primary: 'Protein was the weak spot',
         secondary:
-            'You finished the day around $consumedProtein.round()g protein',
+            'You finished the day around ${consumedProtein.round()} g protein',
         icon: Icons.fitness_center_outlined,
         accentColor: const Color(0xFF16A34A),
       );
@@ -293,7 +293,7 @@ class HomeCoachEvaluator {
         state: CoachCardState.onTrack,
         primary: 'Protein held up well',
         secondary:
-            'You got in about ${consumedProtein.round()}g across the day',
+            'You got in about ${consumedProtein.round()} g across the day',
         icon: Icons.verified_outlined,
         accentColor: const Color(0xFF0F766E),
       );

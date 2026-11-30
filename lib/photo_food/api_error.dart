@@ -1,3 +1,5 @@
+import '../measurement_units.dart';
+
 class ApiError {
   final String code;
   final String message;
@@ -44,7 +46,10 @@ class ApiError {
   }
 }
 
-String mapErrorCodeToMessage(String code) {
+String mapErrorCodeToMessage(
+  String code, {
+  FoodWeightUnit foodWeightUnit = FoodWeightUnit.g,
+}) {
   switch (code) {
     case 'PHOTO_PICK_FAILED':
       return 'Could not recover or open the photo. Check camera/photos access, then discard this draft and choose again.';
@@ -79,7 +84,7 @@ String mapErrorCodeToMessage(String code) {
     case 'IMAGE_FILE_REQUIRED':
       return 'Please select an image.';
     case 'PORTION_OUT_OF_RANGE':
-      return 'Portion must be between 1 and 2000 g.';
+      return foodWeightUnit.confirmationRangeMessage;
     case 'RATE_LIMITED':
       return 'Too many requests. Please try again later.';
     case 'REQUEST_TIMEOUT':
@@ -93,7 +98,7 @@ String mapErrorCodeToMessage(String code) {
     case 'REQUEST_NOT_FOUND':
       return 'Request not found. Please upload the photo again.';
     case 'ESTIMATED_PORTION_UNAVAILABLE':
-      return 'AI estimate is unavailable. Please enter grams manually.';
+      return 'AI estimate is unavailable. Enter the weight in ${foodWeightUnit.name}.';
     case 'NETWORK_ERROR':
       return 'Network issue. Check your connection.';
     case 'CONNECTION_ERROR':

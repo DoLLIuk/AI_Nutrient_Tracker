@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../measurement_units.dart';
+import '../measurement_units_scope.dart';
 import '../onboarding.dart';
 import 'profile_labels.dart';
 
@@ -43,6 +45,8 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final unitScope = MeasurementUnitsScope.of(context);
+    final units = unitScope.units;
     final result = onboardingResult;
     final userName = result == null
         ? 'Your profile'
@@ -137,6 +141,58 @@ class _AccountSettingsPageState extends State<AccountSettingsPage> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const _SettingsSectionTitle('Units'),
+              _SettingsCard(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      _MeasurementRow(
+                        label: 'Height',
+                        selector: MeasurementUnitSelector<HeightUnit>(
+                          key: const Key('settings-height-unit'),
+                          values: HeightUnit.values,
+                          selected: units.height,
+                          label: (unit) => unit.label,
+                          onChanged: (value) => unitScope.onChanged(
+                            unitScope.units.copyWith(height: value),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _MeasurementRow(
+                        label: 'Body weight',
+                        selector: MeasurementUnitSelector<WeightUnit>(
+                          key: const Key('settings-body-weight-unit'),
+                          values: WeightUnit.values,
+                          selected: units.bodyWeight,
+                          label: (unit) => unit.name,
+                          onChanged: (value) => unitScope.onChanged(
+                            unitScope.units.copyWith(bodyWeight: value),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _MeasurementRow(
+                        label: 'Food weight',
+                        selector: MeasurementUnitSelector<FoodWeightUnit>(
+                          key: const Key('settings-food-weight-unit'),
+                          values: FoodWeightUnit.values,
+                          selected: units.foodWeight,
+                          label: (unit) => unit.name,
+                          onChanged: (value) => unitScope.onChanged(
+                            unitScope.units.copyWith(foodWeight: value),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -264,6 +320,34 @@ class _SettingsCard extends StatelessWidget {
       side: const BorderSide(color: Color(0xFFE9EBF2)),
     ),
     child: child,
+  );
+}
+
+class _MeasurementRow extends StatelessWidget {
+  final String label;
+  final Widget selector;
+
+  const _MeasurementRow({required this.label, required this.selector});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      spacing: 12,
+      overflowAlignment: OverflowBarAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF2A3353),
+          ),
+        ),
+        selector,
+      ],
+    ),
   );
 }
 

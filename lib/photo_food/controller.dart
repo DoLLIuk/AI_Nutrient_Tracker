@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../measurement_units.dart';
 import 'api_error.dart';
 import 'models.dart';
 import 'photo_picker.dart';
@@ -429,16 +430,8 @@ class PhotoFoodController extends ChangeNotifier {
     _setState(HomeState(status: HomeStatus.loaded, response: confirmed));
   }
 
-  static String? validatePortionInput(String value) {
-    final grams = double.tryParse(value.trim().replaceAll(',', '.'));
-    if (grams == null || !grams.isFinite) {
-      return 'Enter a number in grams.';
-    }
-    if (grams < 1 || grams > 2000) {
-      return 'Portion must be between 1 and 2000 g.';
-    }
-    return null;
-  }
+  static String? validatePortionInput(String value) =>
+      FoodWeightUnit.g.validateConfirmation(parseMeasurement(value));
 
   void clearError() {
     if (_state.error == null) {

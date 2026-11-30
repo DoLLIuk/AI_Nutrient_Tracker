@@ -11,6 +11,8 @@ import 'analytics.dart';
 import 'app_config.dart';
 import 'firebase_analytics_adapter.dart';
 import 'home_coach.dart';
+import 'measurement_units.dart';
+import 'measurement_units_scope.dart';
 import 'meal_session.dart';
 import 'meal_type.dart';
 import 'onboarding.dart';
@@ -86,6 +88,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   static const _mealsKey = 'app.meals';
   static const _deletedMealIdsKey = 'app.meals.deleted_ids';
   static const _debugMealDetailsKey = 'app.debug.meal_details';
+  static const _measurementUnitsKey = 'app.measurement_units';
 
   late final PhotoFoodController _controller;
   late final bool _ownsController;
@@ -93,6 +96,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late final Analytics _analytics;
   OnboardingResult? _onboardingResult;
   OnboardingDraft? _onboardingDraft;
+  final _measurementUnits = ValueNotifier(const MeasurementUnits());
   List<_MealEntry> _persistedMeals = const [];
   bool _showDebugMealDetails = kDebugMode;
   bool _isHydrated = false;
@@ -144,6 +148,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _hydrateState() async {
     final prefs = await _prefsOrNull();
     if (!mounted) return;
+    final regionalUnits = MeasurementUnits.forRegion(
+      WidgetsBinding.instance.platformDispatcher.locale.countryCode,
+    );
 
     if (prefs != null) {
       final resultRaw = prefs.getString(_onboardingResultKey);
@@ -161,6 +168,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       final restoredMeals = _decodeMeals(mealsRaw)
           .where((m) => !_controller.deletedRequestIds.contains(m.requestId))
           .toList();
+      final storedUnits = prefs.get(_measurementUnitsKey);
+      final isExistingInstallation =
+          restoredResult != null || restoredDraft != null || mealsRaw != null;
+      _measurementUnits.value =
+          MeasurementUnits.decode(storedUnits is String ? storedUnits : null) ??
+          (isExistingInstallation ? const MeasurementUnits() : regionalUnits);
 
       setState(() {
         _onboardingResult = restoredResult;
@@ -179,6 +192,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
 
+    _measurementUnits.value = _onboardingResult == null
+        ? regionalUnits
+        : const MeasurementUnits();
     setState(() => _isHydrated = true);
     _trackQuickStartIfNeeded();
     if (kDebugMode) {
@@ -191,6 +207,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _persistState() async {
     final prefs = await _prefsOrNull();
     if (prefs == null) return;
+    final units = _measurementUnits.value.encode();
+    if (prefs.get(_measurementUnitsKey) != units) {
+      await prefs.setString(_measurementUnitsKey, units);
+    }
     await prefs.setBool(_demoFullOnboardingKey, _showFullOnboarding);
 
     if (_onboardingResult == null) {
@@ -249,11 +269,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   Future<void> _handleOnboardingCompleted(
-    OnboardingResult result, {
+    OnboardingCompletion completion, {
     bool isProfileEdit = false,
   }) async {
+    _measurementUnits.value = _measurementUnits.value.copyWith(
+      height: completion.heightUnit,
+      bodyWeight: completion.weightUnit,
+    );
     setState(() {
-      _onboardingResult = result;
+      _onboardingResult = completion.result;
       _onboardingDraft = null;
       _showFullOnboarding = false;
     });
@@ -269,23 +293,27 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
     final initialDraft = _buildProfileEditDraft();
-    final updatedResult = await Navigator.of(context).push<OnboardingResult>(
+    final completion = await Navigator.of(context).push<OnboardingCompletion>(
       MaterialPageRoute(
         builder: (routeContext) => OnboardingFlow(
           initialDraft: initialDraft,
           popOnBackAtEntryStep: true,
-          onDraftChanged: _handleOnboardingDraftChanged,
           onCompleted: (result) async => Navigator.of(routeContext).pop(result),
         ),
       ),
     );
-    if (!mounted || updatedResult == null) return;
-    await _handleOnboardingCompleted(updatedResult, isProfileEdit: true);
+    if (!mounted || completion == null) return;
+    await _handleOnboardingCompleted(completion, isProfileEdit: true);
   }
 
   OnboardingDraft _buildProfileEditDraft() {
     final result = _onboardingResult;
+    final units = _measurementUnits.value;
     if (result != null) {
+      final imperialHeight = HeightUnit.feetAndInches(
+        result.heightCm,
+        decimalPlaces: 1,
+      );
       return OnboardingDraft(
         step: 2,
         goalType: result.goalType,
@@ -293,36 +321,36 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         activityLevel: result.activityLevel,
         targetPace: result.targetPace,
         macroProfile: result.macroProfile,
-        heightUnit: HeightUnit.cm,
-        weightUnit: WeightUnit.kg,
+        heightUnit: units.height,
+        weightUnit: units.bodyWeight,
         ageText: result.age.toString(),
-        heightText: _formatEditableNumber(result.heightCm),
-        feetText: '',
-        inchesText: '',
-        weightText: _formatEditableNumber(result.weightKg),
+        heightText: formatMeasurement(result.heightCm, 1),
+        feetText: imperialHeight.feet.toString(),
+        inchesText: formatMeasurement(imperialHeight.inches, 1),
+        weightText: formatMeasurement(
+          units.bodyWeight.fromKilograms(result.weightKg),
+          1,
+        ),
+        preciseHeightCm: result.heightCm,
+        preciseWeightKg: result.weightKg,
       );
     }
     return _onboardingDraft ??
-        const OnboardingDraft(
+        OnboardingDraft(
           step: 2,
           goalType: null,
           sexType: null,
           activityLevel: null,
           targetPace: null,
           macroProfile: MacroProfile.balanced,
-          heightUnit: HeightUnit.cm,
-          weightUnit: WeightUnit.kg,
+          heightUnit: units.height,
+          weightUnit: units.bodyWeight,
           ageText: '',
           heightText: '',
           feetText: '',
           inchesText: '',
           weightText: '',
         );
-  }
-
-  String _formatEditableNumber(double value) {
-    if (value == value.roundToDouble()) return value.toStringAsFixed(0);
-    return value.toStringAsFixed(1);
   }
 
   void _handleOnboardingDraftChanged(OnboardingDraft draft) {
@@ -334,6 +362,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (_showDebugMealDetails == enabled) return;
     setState(() => _showDebugMealDetails = enabled);
     _enqueuePersistState(reason: 'debug_meal_details_changed');
+  }
+
+  void _setMeasurementUnits(MeasurementUnits units) {
+    _measurementUnits.value = units;
+    _enqueuePersistState(reason: 'measurement_units_changed');
   }
 
   void _handleMealsChanged(List<_MealEntry> meals) {
@@ -434,6 +467,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _measurementUnits.dispose();
     if (_ownsController) {
       _controller.dispose();
     }
@@ -443,6 +477,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      builder: (context, child) => MeasurementUnitsScope(
+        units: _measurementUnits,
+        onChanged: _setMeasurementUnits,
+        child: child!,
+      ),
       debugShowCheckedModeBanner: false,
       title: 'Calories',
       theme: ThemeData(
@@ -474,6 +513,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             )
           : OnboardingFlow(
               initialDraft: _onboardingDraft,
+              initialUnits: _measurementUnits.value,
               onExploreSample: widget.enableDemoQuickStart
                   ? _returnToQuickStart
                   : null,
@@ -1173,6 +1213,19 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
   }
 
   Future<void> _showManualMealSheet({_MealEntry? editingMeal}) async {
+    final foodUnit = MeasurementUnitsScope.of(context).units.foodWeight;
+    String portionInputText(double grams) =>
+        foodUnit == FoodWeightUnit.g && editingMeal != null && grams >= 0.1
+        ? grams.toStringAsFixed(1)
+        : foodUnit.inputText(grams);
+
+    double? parsePortionGrams(String text) {
+      final amount = _parseNonNegative(text);
+      if (amount == null) return null;
+      final grams = foodUnit.toGrams(amount);
+      return grams.isFinite ? grams : null;
+    }
+
     var portionReviewed = editingMeal?.portionReviewed ?? true;
     final nameCtrl = TextEditingController(text: editingMeal?.name ?? '');
     final kcalCtrl = TextEditingController(
@@ -1181,7 +1234,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
     final gramsCtrl = TextEditingController(
       text: editingMeal?.portionG == null
           ? ''
-          : editingMeal!.portionG!.toStringAsFixed(1),
+          : portionInputText(editingMeal!.portionG!),
     );
     final proteinCtrl = TextEditingController(
       text: editingMeal == null ? '' : editingMeal.proteinG.toStringAsFixed(1),
@@ -1283,7 +1336,9 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
         }
         updateControllerText(
           controller,
-          editingMeal == null
+          field == _MealEditField.weight
+              ? portionInputText(value)
+              : editingMeal == null
               ? _formatMealSheetNumber(value)
               : value.toStringAsFixed(1),
         );
@@ -1410,7 +1465,9 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
         activeNumericEdit = field;
         numericEditBase = formDraft;
       }
-      final parsedValue = _parseNonNegative(rawValue);
+      final parsedValue = field == _MealEditField.weight
+          ? parsePortionGrams(rawValue)
+          : _parseNonNegative(rawValue);
       if (parsedValue == null) {
         if (editingMeal == null && isMacroField(field)) {
           manuallyEnteredMacroFields.remove(field);
@@ -1854,8 +1911,12 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                           : null,
                                       hint: numericHint(
                                         _MealEditField.weight,
-                                        editingMeal?.portionG,
-                                        '250',
+                                        editingMeal?.portionG == null
+                                            ? null
+                                            : foodUnit.fromGrams(
+                                                editingMeal!.portionG!,
+                                              ),
+                                        foodUnit.inputText(250),
                                       ),
                                       onTap: () => dismissExampleHint(
                                         _MealEditField.weight,
@@ -1864,7 +1925,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                         _MealEditField.weight,
                                       ),
                                       numeric: true,
-                                      suffixText: 'g',
+                                      suffixText: foodUnit.name,
                                       isLocked:
                                           editingMeal != null &&
                                           formDraft.isLocked(
@@ -1934,6 +1995,19 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                   ),
                                 ],
                               ),
+                              if (foodUnit == FoodWeightUnit.oz &&
+                                  formDraft.grams > 0 &&
+                                  (parsePortionGrams(gramsCtrl.text) ?? 0) > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '≈ ${FoodWeightUnit.g.format(formDraft.grams)}',
+                                    key: const Key('meal-portion-grams'),
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall,
+                                  ),
+                                ),
                               const SizedBox(height: 10),
                               Row(
                                 children: [
@@ -2265,11 +2339,18 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                   ),
                                 ),
                                 onPressed: () async {
+                                  final gramsValue = parsePortionGrams(
+                                    gramsCtrl.text,
+                                  );
+                                  if (gramsValue == null || gramsValue <= 0) {
+                                    setSheetState(
+                                      () => formMessage =
+                                          'Enter a food weight greater than 0 ${foodUnit.name}.',
+                                    );
+                                    return;
+                                  }
                                   final kcalValue = _parseNonNegative(
                                     kcalCtrl.text,
-                                  );
-                                  final gramsValue = _parseNonNegative(
-                                    gramsCtrl.text,
                                   );
                                   final proteinValue = _parseNonNegative(
                                     proteinCtrl.text,
@@ -2282,11 +2363,9 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                                   );
                                   if (nameCtrl.text.trim().isEmpty ||
                                       kcalValue == null ||
-                                      gramsValue == null ||
                                       proteinValue == null ||
                                       fatValue == null ||
-                                      carbsValue == null ||
-                                      gramsValue <= 0) {
+                                      carbsValue == null) {
                                     setSheetState(
                                       () => formMessage =
                                           'Check fields: name is required and numbers must be >= 0.',
@@ -2500,6 +2579,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       decoration: InputDecoration(
                         hintText: hint,
                         suffixText: suffixText,
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         suffixStyle: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -2732,8 +2812,8 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
       : MealHistoryMode.categoryOnly;
 
   double? _parseNonNegative(String value) {
-    final parsed = double.tryParse(value.trim().replaceAll(',', '.'));
-    if (parsed == null || !parsed.isFinite || parsed < 0) return null;
+    final parsed = parseMeasurement(value);
+    if (parsed == null || parsed < 0) return null;
     return parsed;
   }
 
@@ -2748,11 +2828,20 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
     final response = widget.controller.state.response;
     if (response == null) return;
     final baseRevision = _mealById(response.requestId)?.revision ?? 0;
-
+    final foodUnit = MeasurementUnitsScope.of(context).units.foodWeight;
     final aiEstimate = response.meta.estimatedPortionG;
-    final inputController = TextEditingController(
-      text: (aiEstimate ?? 250).toStringAsFixed(0),
-    );
+    final initialGrams = aiEstimate ?? 250.0;
+    final initialText = foodUnit.inputText(initialGrams);
+    final inputController = TextEditingController(text: initialText);
+
+    double? enteredGrams() {
+      if (inputController.text == initialText) return initialGrams;
+      final amount = parseMeasurement(inputController.text);
+      if (amount == null) return null;
+      final grams = foodUnit.toGrams(amount);
+      return grams.isFinite ? grams : null;
+    }
+
     String? localError;
     bool submittingPortion = false;
     bool submittingAiEstimate = false;
@@ -2780,6 +2869,40 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                   submittingPortion ||
                   widget.controller.state.status ==
                       HomeStatus.confirmingPortion;
+              final previewGrams = enteredGrams();
+
+              Future<void> submit({double? grams}) async {
+                setModalState(() {
+                  submittingPortion = true;
+                  submittingAiEstimate = grams == null;
+                  localError = null;
+                });
+                final ok = grams == null
+                    ? await widget.controller.confirmPortionWithAiEstimate(
+                        baseRevision: baseRevision,
+                      )
+                    : await widget.controller.confirmPortion(
+                        grams,
+                        baseRevision: baseRevision,
+                      );
+                if (!context.mounted) return;
+                if (ok) {
+                  Navigator.of(context).pop();
+                  return;
+                }
+                final error = widget.controller.state.error;
+                setModalState(() {
+                  submittingPortion = false;
+                  submittingAiEstimate = false;
+                  if (error != null) {
+                    localError = mapErrorCodeToMessage(
+                      error.code,
+                      foodWeightUnit: foodUnit,
+                    );
+                  }
+                });
+              }
+
               return Material(
                 color: Colors.transparent,
                 child: SingleChildScrollView(
@@ -2802,7 +2925,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       Text(
                         aiEstimate == null
                             ? 'AI estimate is unavailable.'
-                            : 'AI estimate: ${aiEstimate.toStringAsFixed(0)} g',
+                            : 'AI estimate: ${foodUnit.format(aiEstimate)}',
                         key: const Key('portion-ai-estimate'),
                         style: const TextStyle(
                           fontSize: 13,
@@ -2813,12 +2936,21 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       TextField(
                         key: const Key('portion-input'),
                         controller: inputController,
+                        onChanged: (_) =>
+                            setModalState(() => localError = null),
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
                         decoration: InputDecoration(
-                          labelText: 'Total food weight (g)',
+                          labelText: 'Total food weight (${foodUnit.name})',
+                          helperText:
+                              foodUnit == FoodWeightUnit.oz &&
+                                  previewGrams != null &&
+                                  previewGrams > 0
+                              ? '≈ ${FoodWeightUnit.g.format(previewGrams)}'
+                              : null,
                           errorText: localError,
+                          errorMaxLines: 3,
                           border: const OutlineInputBorder(),
                         ),
                       ),
@@ -2830,43 +2962,16 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                           onPressed: isLoading
                               ? null
                               : () async {
-                                  final validation =
-                                      PhotoFoodController.validatePortionInput(
-                                        inputController.text,
-                                      );
+                                  final grams = enteredGrams();
+                                  final validation = foodUnit
+                                      .validateConfirmation(grams);
                                   if (validation != null) {
                                     setModalState(
                                       () => localError = validation,
                                     );
                                     return;
                                   }
-                                  final grams = double.parse(
-                                    inputController.text.trim().replaceAll(
-                                      ',',
-                                      '.',
-                                    ),
-                                  );
-                                  setModalState(() {
-                                    submittingPortion = true;
-                                    submittingAiEstimate = false;
-                                  });
-                                  try {
-                                    final ok = await widget.controller
-                                        .confirmPortion(
-                                          grams,
-                                          baseRevision: baseRevision,
-                                        );
-                                    if (context.mounted && ok) {
-                                      Navigator.of(context).pop();
-                                    }
-                                  } finally {
-                                    if (context.mounted) {
-                                      setModalState(() {
-                                        submittingPortion = false;
-                                        submittingAiEstimate = false;
-                                      });
-                                    }
-                                  }
+                                  await submit(grams: grams!);
                                 },
                           child: isLoading && !submittingAiEstimate
                               ? const SizedBox(
@@ -2886,28 +2991,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                           key: const Key('portion-use-ai-estimate'),
                           onPressed: isLoading || aiEstimate == null
                               ? null
-                              : () async {
-                                  setModalState(() {
-                                    submittingPortion = true;
-                                    submittingAiEstimate = true;
-                                  });
-                                  try {
-                                    final ok = await widget.controller
-                                        .confirmPortionWithAiEstimate(
-                                          baseRevision: baseRevision,
-                                        );
-                                    if (context.mounted && ok) {
-                                      Navigator.of(context).pop();
-                                    }
-                                  } finally {
-                                    if (context.mounted) {
-                                      setModalState(() {
-                                        submittingPortion = false;
-                                        submittingAiEstimate = false;
-                                      });
-                                    }
-                                  }
-                                },
+                              : () => submit(),
                           child: submittingAiEstimate
                               ? const SizedBox(
                                   width: 20,
@@ -3133,6 +3217,8 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
       _showManualMealSheet(editingMeal: meal);
       return;
     }
+    final foodUnit = MeasurementUnitsScope.of(context).units.foodWeight;
+    final grams = meal.portionG;
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
@@ -3161,8 +3247,10 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Text(
-                      'Portion: ${meal.portionG?.toStringAsFixed(0) ?? '-'} g',
+                    Flexible(
+                      child: Text(
+                        'Portion: ${grams == null ? '—' : foodUnit.format(grams)}',
+                      ),
                     ),
                     if (meal.origin == MealOrigin.ai && !meal.portionReviewed)
                       const Padding(
@@ -3184,7 +3272,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                 Text('Carbs: ${meal.carbsG.toStringAsFixed(1)} g'),
                 const Divider(height: 24),
                 const Text(
-                  'Per 100g',
+                  'Per 100 g',
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text('Kcal: ${meal.per100Kcal.toStringAsFixed(1)}'),
@@ -3339,6 +3427,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final units = MeasurementUnitsScope.of(context).units;
     return AnimatedBuilder(
       animation: widget.controller,
       builder: (context, _) {
@@ -3406,13 +3495,13 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                     _buildHeader(fireCount: daySessions.length),
                     if (widget.isDemoQuickStart) ...[
                       const SizedBox(height: 14),
-                      _buildDemoQuickStartCard(),
+                      _buildDemoQuickStartCard(units),
                     ],
                     const SizedBox(height: 18),
                     _buildDaysRow(),
                     const SizedBox(height: 18),
                     if (state.error != null) ...[
-                      _buildPhotoErrorCard(state.error!),
+                      _buildPhotoErrorCard(state.error!, units.foodWeight),
                       const SizedBox(height: 14),
                     ],
                     if (state.status == HomeStatus.draftReady) ...[
@@ -3472,6 +3561,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
                       const SizedBox(height: 14),
                       _LatestAddedMealCard(
                         meal: latestMeal,
+                        foodUnit: units.foodWeight,
                         onTap: () => _showMealDetails(latestMeal),
                       ),
                     ],
@@ -3585,10 +3675,17 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const Text(
-          'Calories',
-          style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800),
+        const Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Calories',
+              style: TextStyle(fontSize: 38, fontWeight: FontWeight.w800),
+            ),
+          ),
         ),
+        const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
@@ -3617,7 +3714,9 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
     );
   }
 
-  Widget _buildDemoQuickStartCard() {
+  Widget _buildDemoQuickStartCard(MeasurementUnits units) {
+    final height = units.height.format(_demoSampleResult.heightCm);
+    final weight = units.bodyWeight.format(_demoSampleResult.weightKg);
     return Container(
       key: const Key('demo-quick-start-card'),
       width: double.infinity,
@@ -3645,9 +3744,9 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Example: woman, 30 · 165 cm · 65 kg · lightly active. Maintenance goal.',
-            style: TextStyle(
+          Text(
+            'Example: woman, 30 · $height · $weight · lightly active. Maintenance goal.',
+            style: const TextStyle(
               fontSize: 12,
               color: Color(0xFF52685B),
               height: 1.35,
@@ -3805,7 +3904,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
     );
   }
 
-  Widget _buildPhotoErrorCard(ApiError error) {
+  Widget _buildPhotoErrorCard(ApiError error, FoodWeightUnit foodUnit) {
     final diagnosticId = error.diagnosticId;
     return Container(
       key: const Key('photo-analysis-error-card'),
@@ -3849,7 +3948,7 @@ class _CaloriesHomePageState extends State<_CaloriesHomePage> {
           Padding(
             padding: const EdgeInsets.only(left: 32, right: 6),
             child: Text(
-              mapErrorCodeToMessage(error.code),
+              mapErrorCodeToMessage(error.code, foodWeightUnit: foodUnit),
               style: const TextStyle(
                 color: Color(0xFF6B3A36),
                 fontSize: 13,
@@ -4953,12 +5052,20 @@ class _CategorySectionModel {
 
 class _LatestAddedMealCard extends StatelessWidget {
   final _MealEntry? meal;
+  final FoodWeightUnit foodUnit;
   final VoidCallback? onTap;
 
-  const _LatestAddedMealCard({required this.meal, required this.onTap});
+  const _LatestAddedMealCard({
+    required this.meal,
+    required this.foodUnit,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final grams = meal?.portionG;
+    final portionText = grams == null ? null : foodUnit.format(grams);
+    final isEstimate = meal?.origin == MealOrigin.ai && !meal!.portionReviewed;
     final content = meal == null
         ? const Column(
             key: Key('latest-added-empty'),
@@ -4996,28 +5103,46 @@ class _LatestAddedMealCard extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Text(
-                    mealTypeLabel(meal!.finalType),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF4B5563),
-                      fontWeight: FontWeight.w600,
-                    ),
+              if (portionText != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  '${isEstimate ? '≈ ' : ''}$portionText',
+                  key: const Key('latest-added-portion'),
+                  semanticsLabel:
+                      '${isEstimate ? 'Estimated portion' : 'Portion'}, $portionText',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF4B5563),
                   ),
-                  if (!meal!.isCategoryOnly) ...[
-                    const SizedBox(width: 10),
-                    Text(
-                      _timeLabelFromDateTime(meal!.consumedAt),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF6B7280),
+                ),
+              ],
+              const SizedBox(height: 6),
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                spacing: 10,
+                overflowSpacing: 4,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    children: [
+                      Text(
+                        mealTypeLabel(meal!.finalType),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF4B5563),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                  ],
-                  const Spacer(),
+                      if (!meal!.isCategoryOnly)
+                        Text(
+                          _timeLabelFromDateTime(meal!.consumedAt),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                    ],
+                  ),
                   Text(
                     '${meal!.kcal.toStringAsFixed(0)} kcal',
                     style: const TextStyle(
