@@ -89,6 +89,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Get started'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-back')), findsNothing);
     expect(find.byKey(const Key('demo-quick-start-card')), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('app.demo.full_onboarding'), isTrue);
@@ -654,6 +655,7 @@ void main() {
     await tester.pumpWidget(MyApp(controller: controller));
     await tester.pumpAndSettle();
     expect(find.text('Track calories from food photos'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-back')), findsNothing);
     expect(find.text('I already have an account'), findsNothing);
 
     await tester.tap(find.text('Get started'));
@@ -663,6 +665,7 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding-back')));
     await tester.pumpAndSettle();
     expect(find.text('Track calories from food photos'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-back')), findsNothing);
   });
 
   testWidgets('onboarding back from Result returns to Macro step', (

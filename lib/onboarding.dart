@@ -317,35 +317,28 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _step == 0
-          ? const Color(0xFFF6F7F2)
-          : const Color(0xFFF4F5F8),
+      backgroundColor: const Color(0xFFF4F5F8),
       appBar: AppBar(
-        backgroundColor: _step == 0
-            ? const Color(0xFFF6F7F2)
-            : const Color(0xFFF4F5F8),
+        backgroundColor: const Color(0xFFF4F5F8),
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          key: const Key('onboarding-back'),
-          onPressed: () {
-            if (_step == 0) {
-              Navigator.of(context).maybePop();
-              return;
-            }
-            if (widget.popOnBackAtEntryStep && _step == _entryStep) {
-              Navigator.of(context).maybePop();
-              return;
-            }
-            _previousStep();
-          },
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: _step == 0
-                ? const Color(0xFF173E32)
-                : const Color(0xFF0F172A),
-          ),
-        ),
+        automaticallyImplyLeading: false,
+        leading: _step == 0
+            ? null
+            : IconButton(
+                key: const Key('onboarding-back'),
+                onPressed: () {
+                  if (widget.popOnBackAtEntryStep && _step == _entryStep) {
+                    Navigator.of(context).maybePop();
+                    return;
+                  }
+                  _previousStep();
+                },
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
         actions: [
           if (_step > 0 && widget.onExploreSample != null)
             TextButton(
@@ -576,62 +569,47 @@ class _WelcomeScreen extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxHeight < 650;
-        final imageHeight = (constraints.maxHeight * (compact ? 0.34 : 0.40))
-            .clamp(180.0, 340.0);
+        final imageHeight = (constraints.maxHeight * (compact ? 0.30 : 0.36))
+            .clamp(compact ? 150.0 : 180.0, 310.0);
 
         return SafeArea(
           top: false,
           child: CustomScrollView(
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                padding: EdgeInsets.fromLTRB(24, compact ? 4 : 16, 24, 0),
                 sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: imageHeight,
-                        width: double.infinity,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: const Color(0xFFDCE3D8)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x1424352C),
-                              blurRadius: 28,
-                              offset: Offset(0, 12),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Track calories from food photos',
+                            style: TextStyle(
+                              fontSize: 34,
+                              height: 1.1,
+                              letterSpacing: -1.3,
+                              color: Color(0xFF0F172A),
+                              fontWeight: FontWeight.w700,
                             ),
-                          ],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.asset(
-                          'assets/demo_food/salmon_quinoa.jpg',
-                          fit: BoxFit.cover,
-                          alignment: Alignment.center,
-                        ),
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'Log meals, track calories and macros, and stay on plan.',
+                            style: TextStyle(
+                              fontSize: 16,
+                              height: 1.5,
+                              color: Color(0xFF525A6E),
+                            ),
+                          ),
+                          SizedBox(height: compact ? 18 : 26),
+                          _WelcomePhoto(height: imageHeight),
+                          const SizedBox(height: 12),
+                        ],
                       ),
-                      SizedBox(height: compact ? 26 : 34),
-                      const Text(
-                        'Track calories from food photos',
-                        style: TextStyle(
-                          fontSize: 34,
-                          height: 1.1,
-                          letterSpacing: -1.3,
-                          color: Color(0xFF1D2A25),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'Log meals, track calories and macros, and stay on plan.',
-                        style: TextStyle(
-                          fontSize: 16,
-                          height: 1.5,
-                          color: Color(0xFF65716A),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -641,46 +619,59 @@ class _WelcomeScreen extends StatelessWidget {
                   alignment: Alignment.bottomCenter,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 18),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF173E32),
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size.fromHeight(60),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2563EB),
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size.fromHeight(60),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
                               ),
-                            ),
-                            onPressed: onContinue,
-                            child: const Text(
-                              'Get started',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (onExploreSample != null) ...[
-                          const SizedBox(height: 8),
-                          TextButton(
-                            key: const Key('onboarding-explore-sample'),
-                            onPressed: onExploreSample,
-                            child: const Text(
-                              'Explore the sample plan',
-                              style: TextStyle(
-                                color: Color(0xFF173E32),
-                                fontWeight: FontWeight.w600,
+                              onPressed: onContinue,
+                              child: const Text(
+                                'Get started',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
+                          if (onExploreSample != null) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                key: const Key('onboarding-explore-sample'),
+                                onPressed: onExploreSample,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: const Color(0xFF2563EB),
+                                  minimumSize: const Size.fromHeight(56),
+                                  side: const BorderSide(
+                                    color: Color(0xFFB9C9F6),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Explore the sample plan',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -691,6 +682,75 @@ class _WelcomeScreen extends StatelessWidget {
       },
     );
   }
+}
+
+class _WelcomePhoto extends StatelessWidget {
+  final double height;
+
+  const _WelcomePhoto({required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: height,
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/demo_food/salmon_quinoa.jpg', fit: BoxFit.cover),
+          const Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.all(17),
+              child: CustomPaint(painter: _FocusCornersPainter()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusCornersPainter extends CustomPainter {
+  const _FocusCornersPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    const length = 20.0;
+    const radius = 6.0;
+    final path = Path()
+      ..moveTo(0, length)
+      ..lineTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(length, 0)
+      ..moveTo(size.width - length, 0)
+      ..lineTo(size.width - radius, 0)
+      ..quadraticBezierTo(size.width, 0, size.width, radius)
+      ..lineTo(size.width, length)
+      ..moveTo(size.width, size.height - length)
+      ..lineTo(size.width, size.height - radius)
+      ..quadraticBezierTo(
+        size.width,
+        size.height,
+        size.width - radius,
+        size.height,
+      )
+      ..lineTo(size.width - length, size.height)
+      ..moveTo(length, size.height)
+      ..lineTo(radius, size.height)
+      ..quadraticBezierTo(0, size.height, 0, size.height - radius)
+      ..lineTo(0, size.height - length);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _GoalStep extends StatelessWidget {
