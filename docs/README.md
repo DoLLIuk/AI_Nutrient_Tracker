@@ -18,6 +18,7 @@ Use this map before changing product scope, architecture, AI behavior, or launch
 - [AI_NUTRITION_COACH.md](AI_NUTRITION_COACH.md): future personalized AI nutrition coach spec. Not MVP scope.
 - [PROJECT_WORK_BACKLOG.md](PROJECT_WORK_BACKLOG.md): practical gaps to close before larger feature implementation.
 - [MEAL_EDIT_AUTO_CALC.md](MEAL_EDIT_AUTO_CALC.md): manual meal rules and the production-ready, feature-frozen Add Meal contract.
+- [ONBOARDING_DESIGN.ru.md](ONBOARDING_DESIGN.ru.md): internal design notes on the selected and fallback palettes, onboarding, and the temporary demo action.
 
 ## How To Read
 

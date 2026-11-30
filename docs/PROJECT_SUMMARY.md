@@ -1,190 +1,186 @@
 # AI Nutrient Tracker — Project Summary
 
-Обновление на 2026-09-26: опубликовано интерактивное веб-демо на GitHub Pages. Мобильное приложение остаётся на этапе internal alpha перед закрытой Beta v1; публикация демо не закрывает mobile release gates. Документ предназначен для быстрого handoff: его должно быть достаточно, чтобы понять продукт, текущую реализацию, принятые решения и следующий приоритет без чтения всей истории проекта.
+Updated September 26, 2026. The interactive web demo went live on GitHub Pages. The mobile app remains in internal alpha ahead of the closed Beta v1. The mobile release gates apply separately. This summary covers the product, its implementation, decisions, and immediate priorities for a project handoff.
 
-### Опубликованное веб-демо
+### Live web demo
 
-- [AI Nutrient Tracker](https://dolliuk.github.io/AI_Nutrient_Tracker/): реальный Flutter Web с sample profile, пятью фото-примерами, загрузкой своих фото и ручным логированием.
-- GitHub Actions автоматически публикует проверенный `main`; шлюз Cloud Run обновляется отдельно.
-- AI-запросы идут через `demo_gateway/`, ключ остаётся в Secret Manager. Firestore хранит дневные квоты и псевдонимные события; web-аналитика не использует Firebase Analytics Web.
-- Профиль и блюда остаются в браузере. Отзывы отправляются напрямую в Formspree; получение email владельцем ещё требует подтверждения.
-- Текущие лимиты, границы защиты и порядок обслуживания: [WEB_DEMO.md](WEB_DEMO.md).
+- [AI Nutrient Tracker](https://dolliuk.github.io/AI_Nutrient_Tracker/) runs in Flutter Web with a sample profile, five sample photos, photo uploads, and manual logging.
+- GitHub Actions automatically publishes verified changes from `main`. The Cloud Run gateway deploys separately.
+- AI requests pass through `demo_gateway/` and the key stays in Secret Manager. Firestore stores daily quotas and pseudonymous events. The demo uses its own web telemetry.
+- The browser stores the profile and meals. Feedback goes directly to Formspree. Confirming that the owner receives feedback emails is still pending.
+- Current limits, security boundaries, and operating procedures are in [WEB_DEMO.md](WEB_DEMO.md).
 
-## 1. Что это за продукт
+## 1. Product overview
 
-AI Nutrient Tracker — mobile nutrition diary для iOS и Android. Пользователь фотографирует еду или добавляет её вручную, получает калории и БЖУ, видит прогресс дня и историю приёмов пищи.
+AI Nutrient Tracker is a mobile nutrition diary for iOS and Android. Users photograph a meal or enter it manually, get calorie and macronutrient estimates or totals, and see their daily progress and meal history.
 
-Главная ценность:
+The core value is simple:
 
-`быстро залогировать еду → понять дневной прогресс → вернуться к привычке на следующий день`.
+`log a meal quickly → understand daily progress → return the next day`
 
-Продукт не является медицинским сервисом и не должен обещать похудение, диагноз или лечение.
+The product must avoid medical claims, diagnoses, treatment claims, and promises of weight loss.
 
-## 2. Текущий пользовательский опыт
+## 2. Current user experience
 
-### Onboarding и план питания
+### Onboarding and nutrition plan
 
-- Welcome → выбор цели: похудение, поддержание, набор мышц или simple tracking.
-- Базовый профиль: пол, возраст, рост, вес, единицы измерения.
-- Уровень активности, pace и macro preference.
-- Приложение рассчитывает дневные calorie и macro targets и показывает готовый план.
-- Профиль можно редактировать; restart onboarding сохраняет существующую локальную историю блюд.
+- The welcome screen leads to a choice of goals: losing fat, maintaining weight, gaining muscle, or simply tracking nutrition.
+- The basic profile collects sex, age, height, weight, and measurement units.
+- Users select an activity level, pace, and macro preference.
+- The app calculates daily calorie and macro targets and displays the resulting plan.
+- Users can edit their profile. Restarting onboarding preserves local meal history.
 
-### Добавление еды
+### Adding a meal
 
-- Источники: камера, gallery или manual form.
-- Photo flow поддерживает:
-  - clarification для неоднозначной еды;
-  - backend-driven portion confirmation;
-  - понятный error state;
-  - явный `Add manually` fallback, если анализ не удался.
-- Manual Add Meal поддерживает название, вес, белки/жиры/углеводы, вычисляемые или явно вручную введённые калории и тип приёма пищи. Эта поверхность production-ready для closed beta и feature-frozen, кроме bug fixes.
-- Submit action закреплён внизу формы и доступен на компактном экране/с клавиатурой.
-- Пустое или состоящее из пробелов название не сохраняется.
+- Users can take a photo, choose one from the gallery, or enter a meal manually.
+- The photo flow can request clarification for ambiguous meals, ask users to confirm portions when the backend requests it, and offer understandable errors and an explicit **Add manually** fallback.
+- Manual Add Meal supports a name, weight, protein, fat, carbs, calculated or manually entered calories, and meal type. It is ready for the closed beta and feature-frozen except for bug fixes.
+- The submit action stays at the bottom and remains accessible on a compact screen and with the keyboard open.
+- The app rejects empty or whitespace-only names.
 
-### Home, история и profile
+### Home, history, and profile
 
-- Home показывает calories consumed/remaining, macros и `Today’s tip`: короткую deterministic-подсказку из текущего дневного прогресса, а не AI Coach.
-- История группируется в meal sessions, а не в плоский список.
-- Сессии отображаются в Breakfast, Lunch, Dinner и Snacks; классификация учитывает время и калорийность. Позднее добавленные или перенесённые в другую категорию блюда отображаются в конце выбранной категории без выдуманного времени и не перемещают соседние timed meals.
-- Блюдо можно открыть, изменить или удалить. Manual edit поддерживает связанные пересчёты БЖУ/калорий, field locks, restore/reset и conflict handling.
-- Profile честно показывает данные onboarding и текущий daily plan. Аккаунта, Premium entitlement и cloud sync в текущем приложении **нет**.
+- Home shows calories consumed and remaining, macros, and **Today’s tip**, which uses rules based on the day's progress. The AI Coach is a future feature.
+- The diary groups entries into meal sessions. Breakfast, Lunch, Dinner, and Snacks are assigned using time and calorie content.
+- Meals entered late or moved to another category appear at the end of the chosen category. The app leaves their time unset and keeps neighboring timed entries in place.
+- Users can open, edit, or delete meals. Manual editing supports linked macro and calorie recalculation, field locks, restoring or resetting values, and conflict handling.
+- Profile shows onboarding data and the current daily plan. Accounts, Premium entitlements, and cloud sync are future features.
 
-## 3. Техническая картина
+## 3. Technical overview
 
-| Область | Текущее решение |
+| Area | Current implementation |
 | --- | --- |
-| Client | Flutter / Dart, Material 3; основной orchestration/UI пока в `lib/main.dart`. |
-| AI photo backend | Отдельный backend. Native client использует `X-API-Key`; web вызывает шлюз `demo_gateway/` без ключа в публичной сборке. |
-| Local data | `SharedPreferences`: onboarding result/draft и история блюд сохраняются на устройстве. Это не база данных и не cloud backup. |
-| Meal model | Локальные meal entries → session rebuild по дню → category/tier classification → Home/history. |
-| Analytics | Provider-neutral `Analytics` interface; Android/iOS — Firebase Analytics, web — ограниченный `WebDemoAnalytics` через Cloud Run/Firestore, native desktop — debug implementation. Web отправляет имя события и опциональный шаг onboarding; operational log шлюза отдельно хранит время и trace ID. |
-| Firebase config | Конфиги Android/iOS локальны и игнорируются Git. Их нельзя добавлять в публичную историю; release/CI должен получать их безопасным способом. |
-| Tests | Unit/widget tests покрывают onboarding, photo clarification/portion flows, API parsing, session logic, manual edit/autocalc, analytics и ключевые UI states. |
+| Client | Flutter, Dart, and Material 3. Most orchestration and UI are currently in `lib/main.dart`. |
+| AI photo backend | A separate backend. Native clients use `X-API-Key`. The public web build calls the `demo_gateway/` gateway without embedding that key. |
+| Local data | `SharedPreferences` persists the onboarding result, draft, and meal history on the device. Cloud backup is a future feature. |
+| Meal model | Local entries → rebuild sessions by diary day → assign category and tier → Home and history. |
+| Analytics | A provider-neutral `Analytics` interface. Android and iOS use Firebase Analytics, web uses a limited `WebDemoAnalytics` implementation via Cloud Run and Firestore, and native desktop uses a debug implementation. Web sends the event name and an optional onboarding step. Gateway operational logs separately record the time and trace ID. |
+| Firebase configuration | Android and iOS config files stay local and are ignored by Git. Release and CI builds must obtain them securely. Keep them out of public Git history. |
+| Tests | Unit and widget tests cover onboarding, photo clarification and portions, API parsing, sessions, manual editing and recalculation, analytics, and key UI states. |
 
-### Локальный запуск
+### Running locally
 
-Для photo analysis нужны `API_BASE_URL` и `API_KEY` через `--dart-define`. Backend должен быть доступен отдельно. Firebase Analytics и Firebase config нужны для Android/iOS builds; они не являются заменой backend API.
+Photo analysis requires `API_BASE_URL` and `API_KEY` via `--dart-define`. The backend must be available separately. Android and iOS builds need Firebase Analytics and Firebase configuration in addition to access to the photo API.
 
-## 4. Аналитика и текущая проверка качества
+## 4. Analytics and quality checks
 
-### Встроенная Beta telemetry
+### Built-in beta telemetry
 
-События: `app_opened` (запуск и возврат приложения из фона), `onboarding_started`, `onboarding_step_viewed`, `onboarding_completed`, `first_meal_logged`, `meal_logged`, `meal_logged_in_existing_session`, `photo_analysis_succeeded`, `photo_analysis_failed`, `manual_fallback_used`, `meal_edited`, `meal_deleted`.
+Events include `app_opened` for launch and return from the background, `onboarding_started`, `onboarding_step_viewed`, `onboarding_completed`, `first_meal_logged`, `meal_logged`, `meal_logged_in_existing_session`, `photo_analysis_succeeded`, `photo_analysis_failed`, `manual_fallback_used`, `meal_edited`, and `meal_deleted`.
 
-Это позволяет посчитать full/D2 cohort отдельно, app-open denominator, onboarding drop-off по шагам, activation, same-session logging diagnostic, D2 app/logging return, success/failure photo flow и manual fallback usage без отправки содержимого еды или личных измерений.
+These events support separate reporting for the full and D2 cohorts, the app-open denominator, onboarding drop-off by step, activation, the same-session logging diagnostic, D2 app and logging return, photo success and failure, and manual fallback usage. They omit meal contents and personal measurements.
 
-### Подтверждённое состояние
+### Confirmed in this snapshot
 
-- `flutter analyze` — clean на 2026-07-16.
-- `flutter test` — 78 тестов проходят на 2026-07-16.
-- Android Firebase DebugView был подтверждён на физическом устройстве.
-- Android internal-alpha walkthrough был начат; полный acceptance script ещё должен быть формально закрыт.
+- `flutter analyze` passed on July 16, 2026.
+- `flutter test` passed 78 tests on July 16, 2026.
+- Android Firebase DebugView was verified on a physical device.
+- The Android internal-alpha walkthrough began. The full acceptance script still needs formal sign-off.
 
-### Ещё не подтверждено / не реализовано
+### Pending verification or implementation
 
-- Полный physical-device acceptance script на Android и iPhone.
-- iOS Firebase DebugView verification.
-- Crash/error monitoring для beta.
-- Production API configuration, при которой тестеру не нужны hidden developer values.
-- Feedback email, privacy policy, medical/nutrition disclaimer.
-- External TestFlight build и Google Play Closed Testing build.
+- Complete the physical-device acceptance script on Android and iPhone.
+- Verify Firebase DebugView on iOS.
+- Set up crash and error monitoring for beta.
+- Configure the production API so testers can use the build without developer-only values.
+- Prepare a feedback email address, privacy policy, and medical and nutrition disclaimer.
+- Prepare builds for external TestFlight and Google Play Closed Testing.
 
-## 5. Beta v1 — согласованный scope
+## 5. Beta v1 scope
 
-### Цель beta
+### Beta objective
 
-Закрытая beta проверяет core habit loop, а не пытается быть готовым Public v1:
+The closed beta validates the core habit:
 
-`complete onboarding → log meals → understand daily progress → return next day`.
+`complete onboarding → log meals → understand daily progress → return the next day`
 
-### Формат и успех
+### Format and success criteria
 
-- iOS и Android; закрытая группа 20–50 тестеров; строго 14 полных дней.
-- Измеряемая D2 cohort завершает onboarding до конца пятого дня (`t0 + 120h`); поздние тестеры могут давать feedback, но не входят в финальный D2 result.
-- Activation: в первые 168 часов после onboarding — минимум 3 блюда и минимум 2 новые app logging sessions. Session строится по diary day и gap не более 15 минут между timestamp логирования: batch-logging не считается повторным использованием приложения.
-- D2 logging return: хотя бы одно блюдо через 18–42 часа после activation; D2 app return измеряет открытие приложения в том же окне. В отчёте full cohort и eligible D2 cohort всегда имеют отдельные N и знаменатели.
-- Решение после beta принимается по activation/return, same-session logging diagnostic, photo/manual behavior, failures и повторяющемуся feedback.
+- iOS and Android. A closed group of 20–50 testers over exactly 14 full days.
+- The measured D2 cohort completes onboarding by the end of day five (`t0 + 120h`). Later testers can provide feedback and are excluded from the final D2 result.
+- Activation requires at least three meals and at least two new app logging sessions within 168 hours after onboarding. The session definition uses the diary day and a gap of no more than 15 minutes between logging timestamps. Logging several meals in one batch does not count as repeat use.
+- D2 logging return requires at least one logged meal 18–42 hours after activation. D2 app return measures an app open in the same window. Report separate counts and denominators for the full cohort and the eligible D2 cohort.
+- The decision after beta draws on activation, return, the same-session diagnostic, photo and manual logging behavior, failures, and recurring feedback.
 
-### Beta не включает
+### Outside the beta scope
 
-- accounts или cloud sync;
-- subscriptions/paywall;
-- ограничение Free history;
-- weekly reports;
-- AI coach, schedule или notifications;
-- health integrations.
+- Accounts and cloud sync
+- Subscriptions and paywalls
+- Limits on Free history
+- Weekly reports
+- AI Coach, schedules, and notifications
+- Health integrations
 
-Полный checklist и no-go rules: [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md).
+See [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) for the full checklist and no-go criteria.
 
-## 6. Public v1 — уже принятые решения
+## 6. Public v1 decisions
 
-Public v1 — качественный публичный релиз для English-first global аудитории, а не просто build из beta.
+Public v1 is a public release for an English-first global audience, with its own quality gates.
 
 ### Free
 
-- Unlimited manual logging навсегда.
-- `[~]` Предварительно: 5 AI photo analyses в календарный день.
-- `[~]` Предварительно: история сегодня и 2 предыдущих календарных дня.
+- Unlimited manual logging indefinitely.
+- `[~]` Provisional allowance of five AI photo analyses per calendar day.
+- `[~]` Provisional history access for today and the previous two calendar days.
 
 ### Premium
 
-- Более высокий, но конфигурируемый photo-analysis limit.
-- Полная история.
-- Weekly in-app report после полной недели данных; отчёт не делает медицинских обещаний.
-- Точные цена, trial, Premium photo quota, Free photo limit и Free history window подтверждаются или меняются только в Pricing/Entitlement gate после beta cost/usage review и до Public v1 release candidate. До этого цифры Free выше не являются финальным обещанием пользователю.
+- A higher, configurable photo-analysis limit.
+- Full history.
+- A weekly in-app report after a full week of data. The report must avoid medical claims.
+- Confirm or revise the price, trial, Premium photo quota, Free photo limit, and Free history window at the pricing and entitlement gate, after reviewing beta usage and costs and before the Public v1 release candidate. The proposed Free limits are provisional until that decision.
 
-### Optional account backup/restore
+### Optional account backup and restore
 
-- Entry point находится в Profile: `Sign in to back up your data`.
-- Провайдеры: Google и Apple.
-- Account не блокирует onboarding и ручное логирование.
-- Public v1 делает backup/restore после reinstall/new device, но не live sync двух одновременно используемых устройств.
-- Если local и cloud data оба существуют, пользователь явно выбирает `Restore cloud data` или `Back up this device`; automatic merge запрещён.
-- Public v1 обязан включать понятное удаление account/cloud data, privacy policy, disclaimer и support/recovery path.
+- Start in Profile via **Sign in to back up your data**.
+- Google and Apple are the sign-in providers.
+- Onboarding and manual logging are available without an account.
+- Public v1 supports backup and restore after a reinstall or on a new device. Live sync between two devices is future work.
+- If data exists both locally and in the cloud, the user explicitly selects **Restore cloud data** or **Back up this device**. Automatic merging is prohibited.
+- Public v1 requires clear account and cloud-data deletion, a privacy policy, a disclaimer, and a support and recovery path.
 
-## 7. Явно после Public v1
+## 7. After Public v1
 
-Первый post-v1 Premium этап — [Proactive AI Nutrition Coach](AI_NUTRITION_COACH.md):
+The first post-v1 Premium initiative is the proposed [Proactive AI Nutrition Coach](AI_NUTRITION_COACH.md):
 
-- пользователь вручную задаёт и редактирует routine/meal times в Coach settings;
-- opt-in push приходит примерно за 20 минут до meal time с допустимым soft delivery window ±30–40 минут;
-- дефицит оценивается по rolling average предыдущих 3 дней; первые 3–7 дней — только честный общий cold-start nudge;
-- конкретное блюдо, порция и КБЖУ должны поступать из отдельной verified recipe/food base, а LLM формулирует только текст;
-- editable schedule, quiet hours, off switch и safety rules: без shame, medical claims или автоматических изменений цели.
+- Users explicitly set and edit their routine and meal times in Coach settings.
+- Opt-in push reminders aim for roughly 20 minutes before a meal, with a soft delivery window of ±30–40 minutes.
+- Estimated deficits use a rolling average from the previous three days. For the first 3–7 days, the coach gives a general cold-start prompt.
+- A separate verified recipe and food database supplies specific meals, portions, calories, and macros. The LLM writes the message.
+- Users can edit the schedule, set quiet hours, or turn reminders off. Safety rules prohibit shaming, medical claims, and automatic goal changes.
 
-Recipe/food base — новая обязательная инфраструктурная зависимость Coach; её provider, licence, API и data model ещё не выбраны.
+The recipe and food database is a required infrastructure dependency. Its provider, license, API, and data model are open decisions.
 
-Также после v1: live multi-device sync, Health Connect/HealthKit и другие integrations, broader fitness tracking, реклама и social features.
+Other post-v1 work includes live multi-device sync, Health Connect, HealthKit and other integrations, broader fitness tracking, advertising, and social features.
 
-## 8. Самые важные риски и как их читать
+## 8. Key risks
 
-| Риск | Почему важен | Правильная реакция |
+| Risk | Why it matters | Response |
 | --- | --- | --- |
-| Photo backend недоступен/неточен | Это ключевой, но внешний dependency | Не ломать diary: показывать понятную ошибку и manual fallback; измерять failures. |
-| Local-only persistence | Данные не восстановятся после reinstall/new device | Для beta честно сообщать local-only; Public v1 требует optional backup/restore. |
-| Недостаточная physical QA | Widget tests не заменяют camera, permissions, release build и реальные устройства | Закрыть manual acceptance script на Android и iPhone до приглашений. |
-| Нет crash monitoring | Нельзя увидеть реальные production crashes | Подключить и проверить monitoring до beta. |
-| API/config secrets | Неправильный release process может раскрыть или сломать config | Не коммитить secret configs; настроить безопасный build/CI workflow. |
-| Слишком ранние фичи | Coach, subscriptions или sync могут скрыть слабый core loop | Следовать stage gates, а не добавлять фичи до evidence. |
+| Unavailable or inaccurate photo backend | The photo flow depends on an external service | Show a clear error, keep manual logging available, and measure failures. |
+| Local-only persistence | Reinstalling or switching devices can make saved data unavailable | Explain local storage in beta and provide optional backup and restore for Public v1. |
+| Insufficient physical-device QA | Camera, permissions, and release builds need device testing | Complete the manual acceptance script on Android and iPhone before sending invitations. |
+| No crash monitoring | Production crashes are invisible to the team | Enable and verify monitoring before beta. |
+| API and configuration secrets | Build and release mistakes may expose secrets or break configuration | Keep secret configuration out of Git and set up a secure build and CI workflow. |
+| Premature feature work | Coaching, subscriptions, and sync may obscure problems in the core experience | Use stage gates and require evidence before expanding scope. |
 
-## 9. Ближайший порядок действий
+## 9. Immediate priorities
 
-1. Закрыть Internal Alpha quality gates: full acceptance script на физическом Android и iPhone, включая camera/gallery/manual/edit/delete/restart/offline/error paths.
-2. Настроить crash/error monitoring и проверить его на реальном build.
-3. Подготовить production API configuration, feedback email, privacy policy и medical disclaimer.
-4. Собрать installable TestFlight и Google Play Closed Testing builds.
-5. Провести Closed Beta v1 и принять решение по реальным метрикам, а не по количеству новых фич.
-6. Только после beta стабилизации начать Public v1 foundations: account restore и Premium entitlements/history/reports.
+1. Complete the internal alpha quality gates. Run the full acceptance script on a physical Android device and iPhone, including camera, gallery, manual entry, edit, delete, restart, offline, and error paths.
+2. Set up crash and error monitoring and verify it on a real build.
+3. Prepare the production API configuration, feedback email, privacy policy, and medical disclaimer.
+4. Produce installable TestFlight and Google Play Closed Testing builds.
+5. Run Closed Beta v1 and use the results to decide what to do next.
+6. After beta stabilization, start the Public v1 foundations for account restore and Premium entitlements, history, and reporting.
 
-## 10. Документы для углубления
+## 10. Project references
 
-- [PRODUCT_QUALITY_ROADMAP.md](PRODUCT_QUALITY_ROADMAP.md) — полный порядок этапов и quality gates.
-- [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) — конкретный beta release checklist.
-- [ANALYTICS.md](ANALYTICS.md) — event contract и privacy boundary.
-- [AI_NUTRITION_COACH.md](AI_NUTRITION_COACH.md) — Premium coach после Public v1.
-- [agent_guide.md](agent_guide.md) — инженерная карта проекта.
+- [PRODUCT_QUALITY_ROADMAP.md](PRODUCT_QUALITY_ROADMAP.md) covers stages and quality gates.
+- [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) provides the beta release checklist.
+- [ANALYTICS.md](ANALYTICS.md) defines the event contract and privacy boundary.
+- [AI_NUTRITION_COACH.md](AI_NUTRITION_COACH.md) covers the proposed post-v1 Premium coach.
+- [agent_guide.md](agent_guide.md) describes the engineering structure.
 
-## 11. Короткий вывод для нового человека
+## 11. Handoff summary
 
-Продукт уже умеет качественно вести дневник питания через фото и вручную, но сейчас его задача — доказать это на закрытой beta, а не расширять функциональность. Главный ближайший фокус: real-device reliability, production readiness и feedback loop. Public v1 добавит optional backup/restore и Premium monetization; персональный AI coach с распорядком и reminders — следующий Premium этап после того, как публичный дневник доказал ценность.
+Photo and manual logging already support the core nutrition diary. The immediate priority is proving that people can rely on it and return to it in closed beta, with real-device testing, production readiness, and a feedback loop. Public v1 adds optional backup and restore and Premium monetization. A coach with a routine and reminders follows once the public diary has demonstrated value.

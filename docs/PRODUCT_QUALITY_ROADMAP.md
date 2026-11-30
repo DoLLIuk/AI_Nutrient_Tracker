@@ -1,422 +1,413 @@
-# Master Roadmap качества до Public v1
+# Product Quality Roadmap Through Public v1
 
-Статус: канонический guideline развития продукта от текущей internal alpha до публичного релиза и первых 30 дней после него.
+This is the canonical roadmap from internal alpha through public release and the first 30 days that follow.
 
-Последняя ревизия: 2026-07-11
+Last revised July 11, 2026.
 
-## 1. Назначение и правило приоритета
+## 1. Purpose and precedence
 
-Этот документ отвечает на четыре вопроса:
+This roadmap identifies the next product stage, the quality each stage must reach, the scope of Public v1, and the evidence needed to launch, pause, or iterate.
 
-1. Какой следующий этап действительно нужен продукту.
-2. Что обязательно должно работать качественно до перехода дальше.
-3. Какие функции входят в Public v1, а какие сознательно отложены.
-4. По каким данным принимать решение о запуске, паузе или следующей итерации.
+Prioritize a reliable, understandable, and honest core experience. For every proposed feature, identify the user problem, expected metric, effect on quality, and cost of support.
 
-Главный принцип:
+### 1.1. Document hierarchy
 
-`Качественный, понятный и честный core loop важнее количества функций.`
+- This roadmap defines the stage sequence and overall quality gates through Public v1.
+- [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) defines the closed beta checklist.
+- [ANALYTICS.md](ANALYTICS.md) is the source of truth for telemetry.
+- [PROJECT_WORK_BACKLOG.md](PROJECT_WORK_BACKLOG.md) lists practical work items.
+- [MVP_PRD.md](MVP_PRD.md), [FUTURE_PRODUCT_GOALS.md](FUTURE_PRODUCT_GOALS.md), and the documents in `planning/` supply detail. This roadmap governs the stage order.
 
-Новая функция не входит в ближайший этап только потому, что она интересная. Для неё должны быть понятны: пользовательская проблема, ожидаемая метрика, влияние на качество и стоимость поддержки.
+## 2. How to use this roadmap
 
-### 1.1. Иерархия документов
+### 2.1. Statuses
 
-- Этот roadmap задаёт порядок этапов и общие quality gates до Public v1.
-- [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) остаётся точным чеклистом закрытой beta.
-- [ANALYTICS.md](ANALYTICS.md) остаётся источником правды для telemetry.
-- [PROJECT_WORK_BACKLOG.md](PROJECT_WORK_BACKLOG.md) содержит короткие практические задачи.
-- [MVP_PRD.md](MVP_PRD.md), [FUTURE_PRODUCT_GOALS.md](FUTURE_PRODUCT_GOALS.md) и документы из `planning/` дают детализацию. Если порядок этапов расходится, приоритет у этого roadmap.
+- `[ ]` — Not started.
+- `[~]` — In progress or partially verified.
+- `[x]` — Completed and verified for the specified scope.
+- `[!]` — Blocker. Resolve it before advancing.
 
-## 2. Как пользоваться документом
+### 2.2. Advancing between stages
 
-### 2.1. Статусы
+- Resolve every open `[!]` in the current stage before distributing the next stage.
+- Mark an item `[x]` after the indicated check passes. Implementation awaiting verification stays `[~]`.
+- If beta or production exposes a new critical risk, return to the previous quality gate and pause feature expansion until the issue is fixed.
+- After each stage, update the revision date, measured results, three main findings, and the list of resolved and newly identified risks.
 
-- `[ ]` — не начато.
-- `[~]` — в работе или частично подтверждено.
-- `[x]` — сделано и проверено в заявленном scope.
-- `[!]` — блокер / no-go: нельзя идти дальше, пока не устранён.
+### 2.3. Definition of quality
 
-### 2.2. Переход между этапами
+At every stage, all of the following must hold:
 
-- Нельзя начинать распространение следующего этапа при незакрытом `[!]` в текущем.
-- `[x]` ставится только после проверки, указанной рядом с пунктом. Реализация без проверки остаётся `[~]`.
-- Если beta или production показывают новый критический риск, roadmap возвращается к предыдущему quality gate; функциональность не расширяется до исправления.
-- После каждого этапа обновляются: дата ревизии, фактические метрики, три главных вывода, список решённых и новых рисков.
+- Users can identify the next step without help from the creator.
+- The manual path always lets users complete the core task.
+- Data persists through normal use.
+- The app explains the limits of its AI estimates and data.
+- The team can observe errors and users can understand them.
+- Every claim in the interface reflects working functionality.
 
-### 2.3. Общий Definition of Quality
+## 3. Public v1 product direction
 
-На любом этапе продукт считается качественным только если одновременно:
+### 3.1. Audience and platforms
 
-- пользователь понимает следующий шаг без объяснений автора;
-- ручной путь всегда позволяет закончить основную задачу;
-- данные не исчезают при обычном использовании;
-- приложение честно сообщает об ограничениях AI и данных;
-- ошибки наблюдаемы командой и понятны пользователю;
-- все обещания в интерфейсе соответствуют существующей функциональности.
+- First public audience: English-first and global.
+- Platforms: Android and iOS.
+- Russian is used in internal documentation. Design the public UI, store metadata, help, and support experience in English first.
+- Public v1 is the first mature public release, following the demo and closed beta.
 
-## 3. Продуктовый компас Public v1
+### 3.2. Core value
 
-### 3.1. Целевая аудитория и платформы
+`Photograph or manually log a meal → see daily calorie and macro progress → return to the habit the next day`
 
-- Первый публичный рынок: English-first global.
-- Платформы: Android и iOS.
-- Русский язык используется для внутренней документации; публичный UI, store metadata, help и support-путь сначала проектируются на английском.
-- Public v1 — зрелый публичный продукт, а не ранняя beta или демонстрация.
+### 3.3. Product boundaries
 
-### 3.2. Главная польза
+- Manual logging is always available and never uses the AI quota.
+- AI photo analysis is a core v1 feature with a manual fallback.
+- AI coaching, chat advice, meal schedules, proactive AI notifications, and health integrations are outside Public v1.
+- Basic logging remains available regardless of paywall, AI errors, or account status.
 
-`Сфотографировать или вручную залогировать еду, увидеть честный дневной прогресс по калориям и макросам, затем вернуться к привычке на следующий день.`
+## 4. Public v1 features and entitlements
 
-### 3.3. Неизменяемые продуктовые границы
-
-- Manual logging всегда доступен и никогда не расходует AI-лимит.
-- AI photo analysis — ключевая функция v1, но не единственный путь.
-- AI coach, чат-советы, расписание питания, proactive AI notifications и health integrations не входят в Public v1.
-- Нельзя блокировать базовое логирование paywall, ошибкой AI или требованием создать аккаунт.
-
-## 4. Public v1: feature и entitlement matrix
-
-| Функция | Free | Premium | Этап появления | Критерий качества | Измерение | Статус |
+| Feature | Free | Premium | Stage | Quality criterion | Measurement | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Manual food logging | Unlimited | Unlimited | Beta v1 | Добавление, edit/delete и история не требуют оплаты | `meal_logged`, edit/delete success | `[~]` |
-| AI photo analysis | 5 анализов за календарный день — `[~]` предварительно до Pricing/Entitlement gate | Повышенный конфигурируемый лимит | Beta v1 → Public v1 entitlement | Лимит виден до расходования; сбой всегда ведёт к manual fallback | photo success/failure, limit reached, fallback | `[~]` |
-| Recent history | Сегодня + 2 предыдущих календарных дня — `[~]` предварительно до Pricing/Entitlement gate | Полная история | Public v1 | Граница истории понятна, ничего не удаляется из данных при скрытии Free UI | history open, upgrade intent | `[~]` |
-| Weekly in-app report | — | Да, после полной недели данных | Public v1 | Никаких медицинских обещаний; отчёт объясняет источники данных и пропуски | report generated/opened | `[ ]` |
-| Account backup/restore | Optional | Optional, не Premium-only | Public v1 | Пользователь может восстановить onboarding и историю после переустановки | sign-in, backup, restore success/failure | `[ ]` |
-| Proactive AI Nutrition Coach, routine and push reminders | — | Premium | После Public v1 | Explicit routine, consent, safety review, recipe/food base и доказанный спрос | coach/routine metrics | `[ ]` |
+| Manual food logging | Unlimited | Unlimited | Beta v1 | Logging, editing, deleting, and viewing meal history do not require payment | `meal_logged`, edit and delete success | `[~]` |
+| AI photo analysis | Five analyses per calendar day, provisional until the pricing and entitlement gate `[~]` | Higher configurable limit | Beta v1 → Public v1 entitlement | Users can see the limit before using their quota. A failure always offers manual entry | Photo success and failure, limit reached, fallback | `[~]` |
+| Recent history | Today and the previous two calendar days, provisional until the pricing and entitlement gate `[~]` | Full history | Public v1 | The date boundary is clear and older data stays stored when hidden in the Free interface | History open, upgrade intent | `[~]` |
+| Weekly in-app report | — | After a full week of data | Public v1 | Explain data sources and gaps. Avoid medical claims | Report generated and opened | `[ ]` |
+| Account backup and restore | Optional | Optional | Public v1 | Users can restore onboarding and meal history after reinstalling | Sign-in, backup, restore success and failure | `[ ]` |
+| Proactive AI Nutrition Coach, routine, and push reminders | — | Premium | After Public v1 | Explicit routine, consent, safety review, verified recipe and food database, and validated demand | Coach and routine metrics | `[ ]` |
 
-### 4.1. Pricing и entitlement gate
+### 4.1. Pricing and entitlement gate
 
-До Public v1 release candidate обязательно закрыть:
+Complete before the Public v1 release candidate:
 
-- [ ] Подтвердить или изменить предварительный Free photo limit (5 анализов в календарный день) на основе стоимости фото-анализа, beta usage и abuse-risk.
-- [ ] Подтвердить или изменить предварительное Free history window (сегодня + 2 предыдущих календарных дня) вместе с value/cost review.
-- [ ] Подтвердить точный Premium photo limit на основе стоимости фото-анализа, beta usage и abuse-risk.
-- [ ] Выбрать цену, месячный/годовой план и trial только после проверки unit economics.
-- [ ] Определить понятный Free-to-Premium copy без ложной срочности.
-- [ ] Проверить, что restore purchases, billing error, cancellation и support path работают на обеих платформах.
-- [ ] Не хранить purchase entitlement только на устройстве.
+- [ ] Confirm or revise the provisional Free photo limit of five analyses per calendar day using analysis cost, beta usage, and abuse risk.
+- [ ] Confirm or revise the provisional Free history window of today plus the previous two calendar days as part of the value and cost review.
+- [ ] Confirm the exact Premium photo limit using analysis cost, beta usage, and abuse risk.
+- [ ] Set the price, monthly or annual plan, and trial after reviewing unit economics.
+- [ ] Write clear Free-to-Premium copy without artificial urgency.
+- [ ] Verify purchase restoration, billing errors, cancellation, and support on both platforms.
+- [ ] Store purchase entitlements beyond the local device.
 
-До закрытия этого gate значения `5` и `2` выше — не финальное пользовательское обещание, а проверяемые рабочие гипотезы.
+The proposed Free limits of five analyses and two prior days remain working hypotheses until this gate closes.
 
-## 5. Account и данные: политика Public v1
+## 5. Public v1 account and data policy
 
-### 5.1. Пользовательский опыт
+### 5.1. User experience
 
-- Аккаунт необязателен: новый пользователь может пройти onboarding и вести дневник локально.
-- В Profile появляется понятный entry point: `Sign in to back up your data`.
-- Провайдеры Public v1: Google и Apple.
-- После входа пользователь понимает, какие данные будут сохранены в cloud и зачем это нужно.
-- v1 предоставляет backup/restore после переустановки или смены устройства; live sync двух одновременно используемых устройств сознательно отложен.
+- An account is optional. New users can complete onboarding and keep a local diary.
+- Profile offers **Sign in to back up your data**.
+- Public v1 supports Google and Apple sign-in.
+- After signing in, users understand what will be saved in the cloud and why.
+- v1 supports backup and restore after a reinstall or device change. Live sync between two devices in simultaneous use is deferred.
 
-### 5.2. Первый вход и конфликт данных
+### 5.2. First sign-in and data conflicts
 
-Если на устройстве есть local data, а в account уже есть cloud data:
+If local data exists on the device and cloud data already exists in the account:
 
-- [ ] Показать явный выбор: `Restore cloud data` или `Back up this device`.
-- [ ] Не объединять записи автоматически и не удалять ни один набор без подтверждения.
-- [ ] До подтверждения показать, какой набор будет заменён и когда он был обновлён.
-- [ ] Восстановление должно быть транзакционным: при ошибке local data остаётся доступным.
+- [ ] Offer an explicit choice between **Restore cloud data** and **Back up this device**.
+- [ ] Require confirmation before deleting either data set. Disable automatic merging.
+- [ ] Before confirmation, show which data set will be replaced and when it was last updated.
+- [ ] Make restore transactional so local data remains available if restoration fails.
 
-### 5.3. Privacy и контроль
+### 5.3. Privacy and control
 
-- [ ] Privacy policy описывает local data, cloud backup, analytics, subscriptions, retention и third parties.
-- [ ] Медицинский/nutrition disclaimer виден там, где пользователь принимает решение на основе данных приложения.
-- [ ] Пользователь может удалить account и cloud data из приложения без обращения в support.
-- [ ] Пользователь может запросить или экспортировать свои данные; точный формат фиксируется до release candidate.
-- [ ] Support flow для login/restore/billing не требует отправлять чувствительные данные в открытом виде.
+- [ ] The privacy policy covers local storage, cloud backup, analytics, subscriptions, retention, and third parties.
+- [ ] Show the medical and nutrition disclaimer where users make decisions based on app data.
+- [ ] Users can delete the account and cloud data in the app without contacting support.
+- [ ] Users can request or export their data. Finalize the format before the release candidate.
+- [ ] Sign-in, restore, and billing support can operate without asking users to send sensitive data in plaintext.
 
-## 6. Этап 0 — текущий snapshot и Internal Alpha
+## 6. Stage 0 — Internal alpha snapshot
 
-### Цель
+### Objective
 
-Довести основу до состояния, в котором команда сама проходит core loop на реальных устройствах без подсказок и без потери данных.
+The team can complete the core flow on physical devices without guidance or data loss.
 
-### Уже подтверждено
+### Confirmed in this snapshot
 
-- `[x]` Approved Beta v1 checklist существует.
-- `[x]` Минимальная Firebase Analytics интеграция и event contract добавлены.
-- `[x]` Android Firebase DebugView был подтверждён на физическом устройстве.
-- `[x]` Manual form получила fixed submit action и валидацию имени; widget tests покрывают компактный экран.
-- `[x]` Manual Add Meal production-ready для closed beta и feature-frozen, кроме bug fixes; расчёт калорий и безопасное ручное переопределение покрыты widget tests.
-- `[x]` Delayed manual logging и безопасные category moves реализованы; optional meal-time picker сознательно отложен.
-- `[x]` Притворяющиеся account/premium/security поверхности были убраны или сделаны честнее.
-- `[~]` Android physical-device walkthrough проведён; iOS physical-device walkthrough ещё не подтверждён.
+- `[x]` An approved Beta v1 checklist exists.
+- `[x]` Basic Firebase Analytics integration and its event contract are in place.
+- `[x]` Firebase DebugView was verified on a physical Android device.
+- `[x]` The manual form has a fixed submit action and name validation. Widget tests cover compact screens.
+- `[x]` Manual Add Meal is ready for the closed beta and feature-frozen except for bug fixes. Widget tests cover calorie calculation and safe manual overrides.
+- `[x]` Late manual logging and safe meal category changes are implemented. The optional meal-time picker is deferred.
+- `[x]` Placeholder account, Premium, and security interfaces were removed or updated to reflect working behavior.
+- `[~]` A physical Android walkthrough took place. The physical iOS walkthrough remains unverified.
 
-### QoL и UX
+### Usability
 
-- [ ] Новый пользователь проходит onboarding без объяснений автора.
-- [ ] На каждом экране понятно, что будет после primary action.
-- [ ] Camera, gallery и manual add имеют одинаково понятные cancel/error states.
-- [ ] Empty states объясняют, как получить первую ценность.
-- [ ] Meal edit/delete имеют подтверждение и не создают неожиданных изменений totals/history.
-- [ ] Все тексты и обещания интерфейса соответствуют реально работающим функциям.
+- [ ] New users complete onboarding without help from the creator.
+- [ ] Each screen makes the outcome of its primary action clear.
+- [ ] Camera, gallery, and manual entry each have understandable cancellation and error states.
+- [ ] Empty states show how to get the first useful result.
+- [ ] Editing and deleting meals ask for confirmation and keep totals and history predictable.
+- [ ] Interface copy and promises reflect working features.
 
-### Reliability, performance и offline
+### Reliability, performance, and offline use
 
-- [ ] Onboarding, meals и plan переживают обычный restart на Android и iOS.
-- [ ] Уже сохранённые данные доступны без сети; отсутствие сети не маскируется под удаление данных.
-- [ ] AI timeout, invalid response, permission denial и cancelled picker завершаются понятным recoverable state.
-- [ ] Ключевой UI остаётся отзывчивым при истории с большим количеством записей.
-- [ ] API configuration существует в beta build без скрытых `dart-define` действий от тестера.
+- [ ] Onboarding, meals, and the plan survive a normal restart on Android and iOS.
+- [ ] Saved data is available offline. The interface distinguishes being offline from having no saved data.
+- [ ] AI timeouts, invalid responses, denied permissions, and canceled photo pickers lead to clear, recoverable states.
+- [ ] Key screens remain responsive with large histories.
+- [ ] The beta build includes API configuration and requires no developer-only `dart-define` steps from testers.
 
-### Tests и device matrix
+### Tests and device coverage
 
-- [ ] `flutter analyze` чист.
-- [ ] Unit/widget test suite зелёный.
-- [ ] Manual acceptance script из [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) пройден на физическом Android.
-- [ ] Тот же script пройден на физическом iPhone.
-- [ ] Проверены как минимум один компактный и один большой экран на каждой платформе.
-- [ ] Перед внешней beta подключён crash/error monitoring и проверен test crash/non-fatal error.
+- [ ] `flutter analyze` passes.
+- [ ] The unit and widget test suite passes.
+- [ ] The manual acceptance script in [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) passes on a physical Android device.
+- [ ] The same script passes on a physical iPhone.
+- [ ] At least one compact and one large screen are tested on each platform.
+- [ ] Enable crash and error monitoring before the external beta and verify it with a test crash and a non-fatal error.
 
 ### Exit gate
 
-- Нет `[!]` в core logging, persistence, photo fallback или build installation.
-- Android и iOS physical smoke tests пройдены.
-- Все beta no-go условия из [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md) закрыты.
+- Resolve every `[!]` in core logging, persistence, photo fallback, and build installation.
+- Pass physical-device smoke tests on Android and iOS.
+- Resolve all beta no-go conditions in [BETA_V1_CHECKLIST.md](BETA_V1_CHECKLIST.md).
 
-## 7. Этап 1 — Closed Beta v1
+## 7. Stage 1 — Closed Beta v1
 
-### Цель
+### Objective
 
-Проверить, формируется ли привычка вокруг существующего loop, без преждевременного расширения продукта.
+Find out whether users build a habit around the existing core experience before expanding the product.
 
-### Формат
+### Format
 
-- [ ] TestFlight external testing и Google Play Closed Testing готовы.
-- [ ] 20–50 тестеров; beta длится 14 полных дней (`t0 → t0 + 336h`).
-- [ ] Измеряемая D2 cohort завершает onboarding не позднее `t0 + 120h` (конец пятого дня); более поздние тестеры дают qualitative feedback, но не входят в финальную D2 cohort.
-- [ ] Dedicated feedback email, support owner и короткая инструкция готовы до приглашений.
-- [ ] Build имеет понятный version number, release notes и известные ограничения.
+- [ ] External TestFlight and Google Play Closed Testing are ready.
+- [ ] Recruit 20–50 testers for 14 full days (`t0 → t0 + 336h`).
+- [ ] Include users who complete onboarding by `t0 + 120h` (the end of day five) in the measured D2 cohort. Later testers can provide qualitative feedback and are excluded from the final D2 cohort.
+- [ ] Prepare a dedicated feedback email address, assign a support owner, and write short instructions before inviting testers.
+- [ ] Provide a clear build version, release notes, and known limitations.
 
 ### Quality checklist
 
-#### Product / QoL
+#### Product and usability
 
-- [ ] Тестер активируется: onboarding + минимум 3 блюда в минимум 2 отдельных app logging sessions. Session определяется diary day и gap не более 15 минут между timestamp логирования; batch-logging намеренно не доказывает повторное использование приложения.
-- [ ] AI photo path полезен, но manual fallback всегда заметен и работает.
-- [ ] Пользователь понимает Free scope без paywall, который мешает первому value moment.
-- [ ] Не добавлять account, subscription, weekly report или coach в середине beta, если это не устраняет no-go bug.
+- [ ] A tester activates by completing onboarding and logging at least three meals across at least two separate app logging sessions. Sessions use the diary day and a gap of no more than 15 minutes between logging timestamps. Logging several meals in one batch does not count as repeat use.
+- [ ] The photo flow is useful, with a visible and working manual fallback.
+- [ ] Users understand the Free scope and can see the product's value before encountering a paywall.
+- [ ] Keep accounts, subscriptions, weekly reports, and coaching out of the beta unless a change is required to resolve a release blocker.
 
-#### Analytics и feedback
+#### Analytics and feedback
 
-- [ ] Виден путь: app open → onboarding started/step → onboarding completed → first meal → photo success/failure → manual fallback → D2 app/logging return.
-- [ ] Dashboard/queries позволяют посчитать full cohort и D2 cohort отдельно: app-open denominator, onboarding drop-off, 168-hour activation, eligible D2 return и same-session logging diagnostic без лишних персональных данных.
-- [ ] Каждая feedback item содержит platform, app version, expected result и reproduction steps, когда это возможно.
-- [ ] Еженедельно сортировать feedback по severity: blocker, trust issue, friction, enhancement.
+- [ ] Track app open → onboarding start and steps → onboarding completion → first meal → photo success or failure → manual fallback → D2 app and logging return.
+- [ ] Dashboards or queries report the full and D2 cohorts separately, including the app-open denominator, onboarding drop-off, 168-hour activation, eligible D2 return, and the same-session logging diagnostic. Collect only the data needed.
+- [ ] Capture platform, app version, expected result, and reproduction steps in feedback whenever possible.
+- [ ] Triage feedback weekly by severity: blocker, trust issue, friction, or enhancement.
 
 #### Reliability
 
-- [ ] Нет повторяющегося crash или data-loss паттерна.
-- [ ] Network/API incidents имеют support copy и план communication тестерам.
-- [ ] Новая beta build не отправляется, пока прошлый critical issue не имеет reproduction и проверенного fix.
+- [ ] Check for recurring crashes or data loss.
+- [ ] Prepare support wording and a plan to notify testers about network or API incidents.
+- [ ] Reproduce each outstanding critical issue and verify the fix before sending a new beta build.
 
 ### No-go
 
-- `[!]` Нельзя продолжать приглашения при data loss, невозможности добавить manual meal, отсутствии fallback, неустанавливаемом build или повторяющемся critical crash.
+- `[!]` Pause invitations if data is lost, manual meal logging is unavailable, the fallback is missing, the build cannot be installed, or a critical crash recurs.
 
 ### Exit gate
 
-- [ ] Собраны onboarding funnel, 168-hour activation, same-session logging diagnostic, eligible D2 app/logging return, photo/manual usage и пять главных feedback themes; оба набора cohort N указаны рядом с процентами.
-- [ ] Для каждой критичной темы принято решение: fix before public, validate in next beta или explicitly defer.
-- [ ] Есть evidence, что люди понимают продукт и возвращаются не только по просьбе автора.
+- [ ] Collect the onboarding funnel, 168-hour activation, same-session logging diagnostic, eligible D2 app and logging return, photo and manual usage, and the five main feedback themes. Show both cohort sizes next to the percentages.
+- [ ] For every critical theme, decide whether to fix it before public release, validate it in the next beta, or explicitly defer it.
+- [ ] Collect evidence that users understand the product and return without being prompted by the creator.
 
-## 8. Этап 2 — Beta learning и stabilization
+## 8. Stage 2 — Beta findings and stabilization
 
-### Цель
+### Objective
 
-Превратить данные beta в изменения качества, а не в список случайных фич.
+Use beta evidence to improve product quality and set priorities.
 
 ### Checklist
 
-- [ ] Составить beta review: full/D2 cohort N, app opens, onboarding funnel, activation, same-session logging diagnostic, D2 return, AI success, fallback, bugs и quotes. Day-7 retention добавляется только после отдельного window definition.
-- [ ] Отделить defects core loop от feature requests.
-- [ ] Исправить top trust/reliability/friction issues и повторить acceptance script.
-- [ ] Провести ещё одну короткую validation beta, если изменения затронули onboarding, data model, persistence или photo flow.
-- [ ] Зафиксировать Public v1 scope и отдельный `Not in v1` list.
+- [ ] Write a beta review covering full and D2 cohort sizes, app opens, the onboarding funnel, activation, the same-session logging diagnostic, D2 return, AI success, fallback, bugs, and user quotes. Add Day-7 retention after defining its measurement window separately.
+- [ ] Separate core-flow defects from feature requests.
+- [ ] Fix the main trust, reliability, and usability issues and rerun the acceptance script.
+- [ ] Run another short validation beta if the changes affect onboarding, the data model, persistence, or the photo flow.
+- [ ] Finalize Public v1 scope and record what is outside v1.
 
 ### Exit gate
 
-- [ ] Нет незакрытого beta blocker.
-- [ ] Public v1 additions имеют отдельные acceptance criteria и не отменяют подтверждённый manual-first core loop.
+- [ ] Resolve all beta blockers.
+- [ ] Define acceptance criteria for Public v1 additions and preserve the validated manual-first flow.
 
-## 9. Этап 3 — Public v1 foundations
+## 9. Stage 3 — Public v1 foundations
 
-### Цель
+### Objective
 
-Добавить обязательные для зрелого публичного продукта account restore, entitlements и legal/operational foundation без преждевременного AI coach.
+Establish account restore, entitlements, and the legal and operational foundations for public release. Coaching follows a separate stage.
 
-### Account backup/restore
+### Account backup and restore
 
-- [ ] Выбрать и задокументировать cloud data model, ownership, encryption/transport assumptions и retention.
-- [ ] Реализовать Google и Apple sign-in.
-- [ ] Реализовать backup нового local profile/history в пустой account.
-- [ ] Реализовать restore после clean install/new device.
-- [ ] Реализовать явный conflict choice из раздела 5.2.
-- [ ] Проверить failed upload/download, cancellation, sign-out и account deletion на Android/iOS.
-- [ ] Добавить observability для auth/backup/restore без передачи содержимого еды в analytics.
+- [ ] Choose and document the cloud data model, ownership, encryption and transport assumptions, and retention.
+- [ ] Implement Google and Apple sign-in.
+- [ ] Back up a local profile and history to an empty account.
+- [ ] Restore after a clean install or on a new device.
+- [ ] Implement the explicit conflict choice in section 5.2.
+- [ ] Test failed uploads and downloads, cancellation, sign-out, and account deletion on Android and iOS.
+- [ ] Add monitoring for sign-in, backup, and restore. Keep meal contents out of analytics.
 
-### Premium и weekly report
+### Premium and the weekly report
 
-- [ ] Реализовать единый entitlement layer для Free/Premium, а не разрозненные UI checks.
-- [ ] Реализовать Free history window: сегодня + два предыдущих дня, без удаления более старых данных.
-- [ ] Реализовать Premium full history и higher configurable photo limit.
-- [ ] Реализовать weekly in-app report только при достаточном количестве честно доступных данных; показать пропуски, а не выдумывать выводы.
-- [ ] Billing, restore purchases, cancel, refund/support и paywall error states протестированы на обеих платформах.
+- [ ] Implement one entitlement layer for Free and Premium.
+- [ ] Implement the Free history window of today and the previous two days. Keep older data stored.
+- [ ] Implement full Premium history and a higher configurable photo limit.
+- [ ] Generate the weekly in-app report only when enough data is available. Show gaps and draw conclusions only from the available data.
+- [ ] Test billing, purchase restoration, cancellation, refunds and support, and paywall errors on both platforms.
 
-### Security, privacy и operations
+### Security, privacy, and operations
 
-- [ ] Firebase/backend keys и environment configs не попадают в public Git history; CI/store build получает их безопасным способом.
-- [ ] Применены server-side authorization rules для cloud data; client configuration не считается защитой данных.
-- [ ] Privacy policy, terms, medical disclaimer и contact/support URL готовы для store surfaces.
-- [ ] Утверждён incident process: кто видит alert, как отключается проблемный endpoint/feature, как сообщаются critical incidents.
+- [ ] Keep Firebase and backend keys and environment configuration out of public Git history. Supply them securely to CI and store builds.
+- [ ] Apply server-side authorization rules to cloud data. Enforce data protection independently of client configuration.
+- [ ] Prepare a privacy policy, terms, medical disclaimer, and contact or support URL for the app stores.
+- [ ] Approve the incident process, including who sees alerts, how to disable a faulty endpoint or feature, and how to communicate critical incidents.
 
 ### Exit gate
 
-- [ ] Account restore, entitlement и billing не создают data-loss или блокируют manual logging.
-- [ ] Legal/support/privacy gates готовы для регионов первой публикации.
-- [ ] Все Premium claims проверяемы в реальном store sandbox.
+- [ ] Account restore, entitlements, and billing preserve data and keep manual logging available.
+- [ ] Legal, support, and privacy requirements are satisfied for the initial release regions.
+- [ ] Verify every Premium claim in the relevant store sandbox.
 
-## 10. Этап 4 — Public v1 release candidate
+## 10. Stage 4 — Public v1 release candidate
 
-### Цель
+### Objective
 
-Собрать финальные store-ready builds и доказать, что они соответствуют обещаниям продукта.
+Produce store-ready builds and verify that they deliver on the product's promises.
 
-### UX и content
+### UX and content
 
-- [ ] English UI, onboarding, error copy, support copy и paywall copy вычитаны.
-- [ ] Store screenshots показывают реальные функции, а не макеты будущих возможностей.
-- [ ] Короткое demo video показывает onboarding → photo/manual meal → daily progress → history.
-- [ ] Store screenshots, demo video, landing copy и beta invite не называют deterministic `Today’s tip` AI Coach и не обещают будущие AI-функции.
-- [ ] Landing/project page, FAQ и contact path опубликованы.
+- [ ] Review the English UI, onboarding, errors, support copy, and paywall copy.
+- [ ] Use store screenshots of working features.
+- [ ] Record a short demo video showing onboarding → photo or manual meal entry → daily progress → history.
+- [ ] Identify **Today’s tip** accurately in store screenshots, the demo video, landing copy, and beta invitations. Reserve AI Coach and future AI claims for their actual release.
+- [ ] Publish the landing or project page, FAQ, and contact information.
 
 ### Release engineering
 
-- [ ] Versioning, signing, production API configuration и release notes готовы для iOS и Android.
-- [ ] Clean-install smoke test, upgrade smoke test и signed-out/signed-in restore test пройдены на обеих платформах.
-- [ ] Crash/error monitoring, analytics dashboard и support inbox проверены на production-like build.
-- [ ] CI запускает analyze/tests перед release candidate; manual test evidence приложен к candidate.
-- [ ] Rollback/kill-switch strategy для photo API, account restore и paywall задокументирована.
+- [ ] Prepare versioning, signing, production API configuration, and release notes for iOS and Android.
+- [ ] Pass clean-install, upgrade, and signed-out and signed-in restore smoke tests on both platforms.
+- [ ] Verify crash and error monitoring, the analytics dashboard, and the support inbox on a production-like build.
+- [ ] Run analysis and tests in CI before creating the release candidate and attach manual test evidence.
+- [ ] Document rollback and kill-switch strategies for the photo API, account restore, and paywall.
 
 ### Store readiness
 
-- [ ] App Store Connect и Google Play listing заполнены честным описанием, privacy disclosure и age/content settings.
-- [ ] Purchase metadata, restore purchase и cancellation wording соответствуют продукту.
-- [ ] Privacy policy и medical disclaimer доступны по стабильным URL.
+- [ ] Complete the App Store Connect and Google Play listings with accurate descriptions, privacy disclosures, and age and content settings.
+- [ ] Align purchase metadata, purchase restoration, and cancellation wording with the actual product.
+- [ ] Publish the privacy policy and medical disclaimer at stable URLs.
 
 ### No-go
 
-- `[!]` Нельзя выпускать Public v1 при непроверенном restore, billing bug, critical privacy/security issue, recurring crash или misleading store claim.
+- `[!]` Hold Public v1 for unverified restore, a billing bug, a critical privacy or security issue, a recurring crash, or a misleading store claim.
 
 ### Exit gate
 
-- [ ] Release candidate прошёл полный manual script на iOS и Android.
-- [ ] Все Public v1 feature matrix rows имеют owner, telemetry и support path.
-- [ ] Решение о публикации принято на основании checklist, а не только готовности build.
+- [ ] Pass the full manual acceptance script on iOS and Android.
+- [ ] Assign an owner, telemetry, and a support path to every Public v1 feature in the matrix.
+- [ ] Use the release checklist to decide whether to publish.
 
-## 11. Этап 5 — Public v1 launch
+## 11. Stage 5 — Public v1 launch
 
-### Цель
+### Objective
 
-Запустить продукт контролируемо и не потерять качество в первой волне реальных пользователей.
+Launch in stages and protect quality during the first wave of real users.
 
 ### Checklist
 
-- [ ] Публикация поэтапная: сначала ограниченная первая волна, затем расширение при отсутствии critical signals.
-- [ ] Landing page, store links, feedback address, FAQ и privacy/disclaimer доступны до announcement.
-- [ ] Подготовлены launch copy, screenshots, demo video и changelog.
-- [ ] Не обещать AI coach, notifications, live sync или integrations до их фактического выпуска.
-- [ ] Есть owner для daily monitoring и support response.
+- [ ] Start with a limited first wave and expand if no critical issues emerge.
+- [ ] Have the landing page, store links, feedback address, FAQ, privacy policy, and disclaimer available before the announcement.
+- [ ] Prepare launch copy, screenshots, a demo video, and a changelog.
+- [ ] Announce AI Coach, notifications, live sync, and integrations after they ship.
+- [ ] Assign an owner for daily monitoring and support responses.
 
-### Первые 72 часа
+### First 72 hours
 
-- [ ] Проверять install, onboarding, meal logging, photo API, billing, auth/restore и crash alerts ежедневно.
-- [ ] Critical incident: остановить promotion, отключить безопасно отключаемую проблемную функцию, сообщить пользователям при необходимости, выпустить hotfix.
-- [ ] Не менять pricing/limits из-за одного отзыва; фиксировать evidence.
+- [ ] Check installation, onboarding, meal logging, the photo API, billing, authentication and restore, and crash alerts daily.
+- [ ] If a critical incident occurs, pause promotion, disable the affected feature if safe, notify users when needed, and issue a hotfix.
+- [ ] Record feedback as evidence and wait for a broader pattern before changing pricing or limits.
 
-## 12. Этап 6 — первые 30 дней после Public v1
+## 12. Stage 6 — First 30 days after Public v1
 
-### Цель
+### Objective
 
-Понять, стабилен ли продукт в реальном масштабе и что заслуживает следующей инвестиции.
+Evaluate stability at real-world scale and identify where to invest next.
 
 ### Weekly operating rhythm
 
-- [ ] Еженедельный review: activation, eligible D2 app/logging return, photo success, manual fallback, Free-to-Premium conversion, restore success, crashes и support themes. Day-7 retention добавляется только после отдельного window definition.
-- [ ] Каждой проблеме назначены severity, owner, target build и verification.
-- [ ] Новые feature requests попадают в backlog только с user problem и ожидаемой метрикой.
-- [ ] Pricing, photo quota и weekly report пересматриваются по usage/cost, а не интуиции.
+- [ ] Review activation, eligible D2 app and logging return, photo success, manual fallback, Free-to-Premium conversion, restore success, crashes, and recurring support themes. Add Day-7 retention after defining its measurement window separately.
+- [ ] Assign a severity, owner, target build, and verification method to each issue.
+- [ ] Add feature requests to the backlog with a user problem and an expected metric.
+- [ ] Use usage and cost data to review pricing, photo quotas, and the weekly report.
 
 ### 30-day decision gate
 
-- [ ] Сформировать public v1 review с количественными метриками и пользовательскими цитатами.
-- [ ] Решить: стабилизировать v1, улучшать retention, расширять Premium или начинать следующий отдельный этап.
-- [ ] Premium AI coach может начаться только после отдельного PRD, safety/copy rules, consent model и доказанного спроса на него.
-- [ ] Live multi-device sync может начаться только после того, как backup/restore не создаёт data-loss incidents.
+- [ ] Compile the Public v1 review with quantitative metrics and user quotes.
+- [ ] Decide whether to stabilize v1, improve retention, expand Premium, or begin a separate stage.
+- [ ] Start Premium AI Coach only after a separate PRD, safety and copy rules, a consent model, and validated demand.
+- [ ] Start live multi-device sync only after backup and restore operate without data-loss incidents.
 
 ## 13. Cross-cutting quality checklist
 
-Эти правила применяются к каждому изменению, а не только к release этапам.
+Apply these requirements to every change.
 
-### QoL
+### Usability
 
-- [ ] Есть понятный empty/loading/error/success state.
-- [ ] Primary action доступен на компактном экране и с открытой клавиатурой.
-- [ ] Accessibility labels, tap targets, contrast и text scaling проверены для ключевого пути.
-- [ ] Никаких мёртвых кнопок, placeholder accounts или фальшивых premium claims.
+- [ ] Design clear empty, loading, error, and success states.
+- [ ] Keep the primary action accessible on compact screens and with the keyboard open.
+- [ ] Verify accessibility labels, tap targets, contrast, and text scaling along the core flow.
+- [ ] Ship functional controls and accurate account and Premium messaging.
 
-### Optimization и reliability
+### Performance and reliability
 
-- [ ] Нет тяжёлой работы на UI thread в ключевом пути.
-- [ ] Списки истории и изображения имеют проверенную стратегию загрузки/кэширования.
-- [ ] Повторный tap, network retry, app background/foreground и interrupted flow не дублируют meal или purchase.
-- [ ] Local persistence имеет migration/backup strategy до изменения схемы данных.
+- [ ] Keep heavy work off the UI thread in the core flow.
+- [ ] Verify loading and caching strategies for history lists and images.
+- [ ] Verify that repeated taps, network retries, backgrounding and resuming, and interruptions do not duplicate meals or purchases.
+- [ ] Plan local data migration and backup before changing the storage schema.
 
 ### Tests
 
-- [ ] Unit tests покрывают расчёты, entitlement, quota, sync conflict и serialization.
-- [ ] Widget tests покрывают onboarding, manual/photo flows, paywall states и account restore choices.
-- [ ] Integration/manual tests покрывают real auth, store sandbox billing, camera/gallery, offline и restore after reinstall.
-- [ ] Каждый fixed production/beta bug получает regression test, если это технически возможно.
+- [ ] Cover calculations, entitlements, quotas, sync conflicts, and serialization with unit tests.
+- [ ] Cover onboarding, manual and photo flows, paywall states, and account restore choices with widget tests.
+- [ ] Cover real authentication, store sandbox billing, camera and gallery, offline use, and restore after reinstall with integration or manual tests.
+- [ ] Add a regression test for each fixed production or beta bug where technically feasible.
 
 ### Observability
 
-- [ ] Новый user-critical flow имеет success/failure events без лишних персональных данных.
-- [ ] Crash/error reports содержат version/platform/context, но не содержимое еды, токены или config secrets.
-- [ ] Dashboard отвечает на вопрос: где пользователь не получает value и что ломается чаще всего.
+- [ ] Record success and failure for new user-critical flows. Collect only the personal data necessary.
+- [ ] Include version, platform, and context in crash and error reports. Exclude meal contents, tokens, and configuration secrets.
+- [ ] Use the dashboard to identify where users fail to get value and which failures are most frequent.
 
-## 14. Явно не входит в Public v1
+## 14. Outside Public v1 scope
 
-- Full AI nutrition coach, chat и proactive coaching.
-- Пользовательское расписание питания и AI meal reminders.
-- Push notification system.
-- Health Connect, Apple HealthKit, wearables и fitness integrations.
-- Live simultaneous multi-device sync и automatic conflict merge.
-- Реклама, social features и broad fitness tracking.
+- Full AI nutrition coaching, chat, and proactive coaching.
+- User-defined meal schedules and AI meal reminders.
+- A push notification system.
+- Health Connect, Apple HealthKit, wearables, and fitness integrations.
+- Live simultaneous multi-device sync and automatic conflict merging.
+- Advertising, social features, and broad fitness tracking.
 
-Эти направления не отменены. Proactive AI Coach — кандидат на первое Premium-направление после v1, но не зафиксирован как обязательный. Он требует отдельного discovery/concierge evidence, scope, privacy/safety review, recipe/food base, измеримой причины и нового quality gate после Public v1.
+Proactive AI Coach is a candidate for the first Premium initiative after Public v1. It requires separate discovery or concierge-testing evidence, a defined scope, a privacy and safety review, a verified recipe and food database, a measurable rationale, and a new quality gate.
 
-## 15. Кандидат на Premium-этап после Public v1: Personal AI Coach
+## 15. Post-Public v1 Premium candidate — Personal AI Coach
 
-### Цель
+### Objective
 
-Добавить платную персонализацию только поверх уже проверенного дневника, а не подменять ею базовую ценность продукта.
+Add paid personalization to a diary whose core value has already been validated.
 
-Подробная candidate-спецификация и условия валидации: [AI_NUTRITION_COACH.md](AI_NUTRITION_COACH.md).
+See [AI_NUTRITION_COACH.md](AI_NUTRITION_COACH.md) for the candidate specification and validation criteria.
 
 ### Premium capability
 
-- [ ] Coach использует goal, targets, meal history и rolling average дефицита за предыдущие 3 дня.
-- [ ] Пользователь вручную задаёт и редактирует wake/meal schedule только в будущих Coach settings; learned schedule не входит в этот этап.
-- [ ] Opt-in push нацелен примерно за 20 минут до meal time; soft delivery window ±30–40 минут, quiet hours и понятный off switch обязательны.
-- [ ] Первые 3–7 дней Coach даёт только общий cold-start nudge, без конкретного блюда или рецепта.
-- [ ] Verified recipe/food base выбирает блюдо, порцию и КБЖУ; LLM формулирует только message copy. Provider, licence, API и data model базы — открытая technical dependency.
-- [ ] Пользователь видит, какие данные повлияли на рекомендацию, и может dismiss/correct её.
-- [ ] Weekly report и Coach не обещают гарантированное похудение, диагноз или медицинский результат.
+- [ ] The coach uses the user's goal, targets, meal history, and a rolling average of estimated deficits from the previous three days.
+- [ ] Users explicitly set and edit wake and meal times in the future Coach settings. Learning schedules is outside this stage.
+- [ ] Opt-in push reminders aim for roughly 20 minutes before a meal. A soft delivery window of ±30–40 minutes, quiet hours, and a clear off switch are required.
+- [ ] For the first 3–7 days, the coach provides a general cold-start prompt without a specific dish or recipe.
+- [ ] A verified recipe and food database chooses the dish, portion, calories, and macros. The LLM writes the message. The provider, license, API, and data model are open decisions.
+- [ ] Users can see which data informed a recommendation and dismiss or correct it.
+- [ ] Weekly reports and coaching avoid weight-loss guarantees, diagnoses, and medical outcome claims.
 
-### Границы и exit gate
+### Boundaries and exit gate
 
-- Free manual logging, базовые цели и история не ухудшаются из-за Premium coach.
-- Coach не стартует до подтверждения спроса в discovery/concierge-исследовании, consent/privacy review, recipe/food-base readiness и измеримой retention hypothesis.
-- До расширения на health data подтверждаются: полезность coach cards, низкая доля жалоб/отключений и отсутствие safety incidents.
+- Protect Free manual logging, basic targets, and history while adding the Premium coach.
+- Start coaching work after validating demand through discovery or concierge testing, reviewing consent and privacy, preparing the recipe and food database, and defining a measurable retention hypothesis.
+- Before adding health data, verify the usefulness of coaching cards, low rates of complaints and opt-outs, and the absence of safety incidents.
