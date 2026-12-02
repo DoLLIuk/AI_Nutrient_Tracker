@@ -47,11 +47,9 @@ The manual meal form supports linked calories/macros behavior, session-scoped fi
 
 ## Product Flow
 
-https://github.com/user-attachments/assets/00000000-0000-0000-0000-000000000000
+[Watch the product walkthrough (MP4)](https://raw.githubusercontent.com/DoLLIuk/AI_Nutrient_Tracker/main/docs/videos/ai-nutrient-tracker-narrated.mp4)
 
-<p align="center">
-  A quick walkthrough of onboarding, meal entry, AI clarification, portion confirmation, and session-based history.
-</p>
+The walkthrough shows personalized onboarding, logging a meal from a photo, confirming the portion, and editing the meal to update the daily totals.
 
 ## Screenshots
 
