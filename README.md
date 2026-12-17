@@ -47,7 +47,7 @@ The manual meal form supports linked calories/macros behavior, session-scoped fi
 
 ## Product Flow
 
-[Watch the product walkthrough (MP4)](https://dolliuk.github.io/Personal_Website_A/videos/ai-nutrient-tracker-demo.mp4)
+[Watch the product walkthrough (MP4, music and sound effects)](https://dolliuk.github.io/Personal_Website_A/videos/ai-nutrient-tracker-music.mp4)
 
 The walkthrough shows personalized onboarding, logging a meal from a photo, confirming the portion, and editing the meal to update the daily totals.
 
